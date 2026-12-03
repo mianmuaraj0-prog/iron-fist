@@ -1,0 +1,535 @@
+import * as THREE from 'three';
+import { CharacterStyle, StageId } from './fighters';
+
+export interface FighterTextureSet {
+  skinMap: THREE.CanvasTexture;
+  skinNormalMap: THREE.CanvasTexture;
+  faceMap: THREE.CanvasTexture;
+  fabricMap: THREE.CanvasTexture;
+  fabricNormalMap: THREE.CanvasTexture;
+  leatherMap: THREE.CanvasTexture;
+  dispose: () => void;
+}
+
+function hash2D(x: number, y: number): number {
+  const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return n - Math.floor(n);
+}
+
+function createNormalTexture(
+  size: number,
+  maxAnisotropy: number,
+  heightFn: (u: number, v: number) => number,
+  strength = 2.0,
+  repeat = 1,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  const data = img.data;
+  const eps = 1 / size;
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const hL = heightFn(u - eps, v);
+      const hR = heightFn(u + eps, v);
+      const hD = heightFn(u, v - eps);
+      const hU = heightFn(u, v + eps);
+
+      const dx = (hL - hR) * strength;
+      const dy = (hD - hU) * strength;
+      const dz = 1.0;
+      const len = Math.hypot(dx, dy, dz);
+
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.round(((dx / len) * 0.5 + 0.5) * 255);
+      data[idx + 1] = Math.round(((dy / len) * 0.5 + 0.5) * 255);
+      data[idx + 2] = Math.round(((dz / len) * 0.5 + 0.5) * 255);
+      data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+export function createFighterTextures(
+  skinHex: string,
+  topHex: string,
+  glovesHex: string,
+  style: CharacterStyle,
+  eyeColorHex: string,
+  maxAnisotropy: number,
+  hairOverrideHex?: string,
+): FighterTextureSet {
+  // 1. Skin Albedo with natural muscle shading
+  const skinCanvas = document.createElement('canvas');
+  skinCanvas.width = 512;
+  skinCanvas.height = 512;
+  const sCtx = skinCanvas.getContext('2d')!;
+  sCtx.fillStyle = skinHex;
+  sCtx.fillRect(0, 0, 512, 512);
+
+  const baseCol = new THREE.Color(skinHex);
+  const shadowCol = baseCol.clone().multiplyScalar(0.84);
+  const highlightCol = baseCol.clone().lerp(new THREE.Color('#fff1e6'), 0.14);
+
+  const grad = sCtx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, `#${highlightCol.getHexString()}`);
+  grad.addColorStop(0.5, skinHex);
+  grad.addColorStop(1, `#${shadowCol.getHexString()}`);
+  sCtx.globalAlpha = 0.35;
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(0, 0, 512, 512);
+
+  sCtx.globalAlpha = 0.05;
+  for (let i = 0; i < 2400; i++) {
+    const px = hash2D(i, 1) * 512;
+    const py = hash2D(i, 2) * 512;
+    sCtx.fillStyle = i % 2 === 0 ? '#000000' : '#ffffff';
+    sCtx.fillRect(px, py, 2, 2);
+  }
+  sCtx.globalAlpha = 1;
+
+  const skinMap = new THREE.CanvasTexture(skinCanvas);
+  skinMap.colorSpace = THREE.SRGBColorSpace;
+  skinMap.anisotropy = maxAnisotropy;
+
+  // 2. Skin Normal Map
+  const skinNormalMap = createNormalTexture(
+    256,
+    maxAnisotropy,
+    (u, v) => Math.sin(u * 140) * Math.cos(v * 140) * 0.04 + Math.sin(u * 38) * 0.03,
+    1.1,
+    1,
+  );
+
+  // 3. Detailed Realistic Face Map
+  const faceCanvas = document.createElement('canvas');
+  faceCanvas.width = 1024;
+  faceCanvas.height = 512;
+  const fCtx = faceCanvas.getContext('2d')!;
+  fCtx.fillStyle = skinHex;
+  fCtx.fillRect(0, 0, 1024, 512);
+
+  const cx = 512;
+  const cy = 256;
+
+  const jawShade = fCtx.createRadialGradient(cx, cy + 50, 40, cx, cy + 40, 175);
+  jawShade.addColorStop(0, 'rgba(0,0,0,0)');
+  jawShade.addColorStop(0.7, 'rgba(40, 20, 15, 0.14)');
+  jawShade.addColorStop(1, 'rgba(30, 14, 10, 0.28)');
+  fCtx.fillStyle = jawShade;
+  fCtx.fillRect(cx - 200, cy - 120, 400, 320);
+
+  [-54, 54].forEach((ox) => {
+    const sock = fCtx.createRadialGradient(cx + ox, cy - 16, 4, cx + ox, cy - 16, 36);
+    sock.addColorStop(0, 'rgba(35, 16, 12, 0.25)');
+    sock.addColorStop(1, 'rgba(35, 16, 12, 0)');
+    fCtx.fillStyle = sock;
+    fCtx.beginPath();
+    fCtx.arc(cx + ox, cy - 16, 36, 0, Math.PI * 2);
+    fCtx.fill();
+  });
+
+  [-52, 52].forEach((ox) => {
+    const ex = cx + ox;
+    const ey = cy - 16;
+
+    fCtx.fillStyle = '#f3f4f6';
+    fCtx.beginPath();
+    fCtx.ellipse(ex, ey, 21, 9.5, ox < 0 ? -0.06 : 0.06, 0, Math.PI * 2);
+    fCtx.fill();
+
+    fCtx.fillStyle = eyeColorHex;
+    fCtx.beginPath();
+    fCtx.arc(ex, ey, 8.2, 0, Math.PI * 2);
+    fCtx.fill();
+
+    fCtx.fillStyle = '#09090b';
+    fCtx.beginPath();
+    fCtx.arc(ex, ey, 4.2, 0, Math.PI * 2);
+    fCtx.fill();
+
+    fCtx.fillStyle = '#ffffff';
+    fCtx.beginPath();
+    fCtx.arc(ex - 2.5, ey - 2.5, 1.8, 0, Math.PI * 2);
+    fCtx.fill();
+
+    fCtx.strokeStyle = '#1f1512';
+    fCtx.lineWidth = 3.2;
+    fCtx.beginPath();
+    fCtx.ellipse(ex, ey - 1, 22, 10, ox < 0 ? -0.06 : 0.06, Math.PI * 1.05, Math.PI * 1.95);
+    fCtx.stroke();
+
+    fCtx.strokeStyle =
+      hairOverrideHex || (style === 'taekwondo' ? '#5a220b' : '#18181b');
+    fCtx.lineWidth = style === 'kunoichi' ? 4.2 : 5.5;
+    fCtx.lineCap = 'round';
+    fCtx.beginPath();
+    if (ox < 0) {
+      fCtx.moveTo(ex - 24, ey - 19);
+      fCtx.quadraticCurveTo(ex, ey - 24, ex + 21, ey - 14);
+    } else {
+      fCtx.moveTo(ex - 21, ey - 14);
+      fCtx.quadraticCurveTo(ex, ey - 24, ex + 24, ey - 19);
+    }
+    fCtx.stroke();
+  });
+
+  const noseGrad = fCtx.createLinearGradient(cx, cy - 20, cx, cy + 32);
+  noseGrad.addColorStop(0, 'rgba(255,255,255,0.08)');
+  noseGrad.addColorStop(0.8, 'rgba(255,255,255,0.16)');
+  noseGrad.addColorStop(1, 'rgba(40,18,12,0.22)');
+  fCtx.fillStyle = noseGrad;
+  fCtx.beginPath();
+  fCtx.roundRect(cx - 8, cy - 14, 16, 44, 6);
+  fCtx.fill();
+
+  fCtx.fillStyle = 'rgba(30, 12, 8, 0.35)';
+  fCtx.beginPath();
+  fCtx.ellipse(cx - 10, cy + 28, 6, 3.5, -0.2, 0, Math.PI * 2);
+  fCtx.ellipse(cx + 10, cy + 28, 6, 3.5, 0.2, 0, Math.PI * 2);
+  fCtx.fill();
+
+  const lipColor = baseCol.clone().lerp(new THREE.Color('#7f2e2b'), 0.48);
+  fCtx.fillStyle = `#${lipColor.getHexString()}`;
+  fCtx.beginPath();
+  fCtx.ellipse(cx, cy + 58, 22, 6.5, 0, 0, Math.PI * 2);
+  fCtx.fill();
+
+  fCtx.strokeStyle = 'rgba(25, 10, 8, 0.65)';
+  fCtx.lineWidth = 2.2;
+  fCtx.beginPath();
+  fCtx.moveTo(cx - 24, cy + 57);
+  fCtx.quadraticCurveTo(cx, cy + 60, cx + 24, cy + 57);
+  fCtx.stroke();
+
+  if (style === 'karate' || style === 'capoeira' || style === 'muaythai') {
+    fCtx.fillStyle = 'rgba(20, 18, 22, 0.09)';
+    fCtx.beginPath();
+    fCtx.ellipse(cx, cy + 72, 68, 48, 0, 0, Math.PI);
+    fCtx.fill();
+  }
+  if (style === 'taekwondo') {
+    fCtx.fillStyle = '#e5e7eb';
+    fCtx.fillRect(cx - 22, cy + 4, 44, 10);
+  }
+  if (style === 'muaythai') {
+    // Subtle warrior brow scar
+    fCtx.strokeStyle = 'rgba(120, 42, 32, 0.55)';
+    fCtx.lineWidth = 3.2;
+    fCtx.beginPath();
+    fCtx.moveTo(cx + 38, cy - 36);
+    fCtx.lineTo(cx + 62, cy - 8);
+    fCtx.stroke();
+  }
+
+  fCtx.fillStyle =
+    hairOverrideHex || (style === 'taekwondo' ? '#9a3412' : '#14151b');
+  fCtx.fillRect(0, 0, 290, 512);
+  fCtx.fillRect(734, 0, 290, 512);
+  fCtx.fillRect(0, 0, 1024, 155);
+
+  const faceMap = new THREE.CanvasTexture(faceCanvas);
+  faceMap.colorSpace = THREE.SRGBColorSpace;
+  faceMap.anisotropy = maxAnisotropy;
+
+  // 4. Woven Martial Arts Fabric
+  const fabCanvas = document.createElement('canvas');
+  fabCanvas.width = 512;
+  fabCanvas.height = 512;
+  const fabCtx = fabCanvas.getContext('2d')!;
+  fabCtx.fillStyle = topHex;
+  fabCtx.fillRect(0, 0, 512, 512);
+
+  fabCtx.strokeStyle = 'rgba(255,255,255,0.05)';
+  fabCtx.lineWidth = 1;
+  for (let i = 0; i < 512; i += 8) {
+    fabCtx.beginPath();
+    fabCtx.moveTo(i, 0);
+    fabCtx.lineTo(i, 512);
+    fabCtx.stroke();
+    fabCtx.beginPath();
+    fabCtx.moveTo(0, i);
+    fabCtx.lineTo(512, i);
+    fabCtx.stroke();
+  }
+  fabCtx.strokeStyle = 'rgba(0,0,0,0.08)';
+  for (let i = 4; i < 512; i += 8) {
+    fabCtx.beginPath();
+    fabCtx.moveTo(i, 0);
+    fabCtx.lineTo(i, 512);
+    fabCtx.stroke();
+  }
+
+  const fabricMap = new THREE.CanvasTexture(fabCanvas);
+  fabricMap.colorSpace = THREE.SRGBColorSpace;
+  fabricMap.wrapS = THREE.RepeatWrapping;
+  fabricMap.wrapT = THREE.RepeatWrapping;
+  fabricMap.repeat.set(3, 3);
+  fabricMap.anisotropy = maxAnisotropy;
+
+  const fabricNormalMap = createNormalTexture(
+    256,
+    maxAnisotropy,
+    (u, v) => Math.sin(u * 96 * Math.PI) * Math.sin(v * 96 * Math.PI) * 0.14,
+    2.4,
+    4,
+  );
+
+  // 5. Leather Gloves Texture
+  const lthCanvas = document.createElement('canvas');
+  lthCanvas.width = 256;
+  lthCanvas.height = 256;
+  const lCtx = lthCanvas.getContext('2d')!;
+  lCtx.fillStyle = glovesHex;
+  lCtx.fillRect(0, 0, 256, 256);
+  lCtx.globalAlpha = 0.08;
+  for (let i = 0; i < 1600; i++) {
+    lCtx.fillStyle = i % 2 === 0 ? '#ffffff' : '#000000';
+    lCtx.fillRect(hash2D(i, 4) * 256, hash2D(i, 9) * 256, 3, 2);
+  }
+  lCtx.globalAlpha = 1;
+  const leatherMap = new THREE.CanvasTexture(lthCanvas);
+  leatherMap.colorSpace = THREE.SRGBColorSpace;
+  leatherMap.anisotropy = maxAnisotropy;
+
+  return {
+    skinMap,
+    skinNormalMap,
+    faceMap,
+    fabricMap,
+    fabricNormalMap,
+    leatherMap,
+    dispose: () => {
+      skinMap.dispose();
+      skinNormalMap.dispose();
+      faceMap.dispose();
+      fabricMap.dispose();
+      fabricNormalMap.dispose();
+      leatherMap.dispose();
+    },
+  };
+}
+
+export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
+  const size = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  if (stageId === 'temple') {
+    ctx.fillStyle = '#242936';
+    ctx.fillRect(0, 0, size, size);
+    const tile = 128;
+    for (let y = 0; y < size; y += tile) {
+      for (let x = 0; x < size; x += tile) {
+        const v = 32 + Math.floor(hash2D(x, y) * 18);
+        ctx.fillStyle = `rgb(${v}, ${v + 4}, ${v + 12})`;
+        ctx.fillRect(x + 3, y + 3, tile - 6, tile - 6);
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        for (let s = 0; s < 35; s++) {
+          ctx.fillRect(
+            x + 6 + hash2D(x + s, y) * (tile - 12),
+            y + 6 + hash2D(x, y + s) * (tile - 12),
+            4,
+            3,
+          );
+        }
+      }
+    }
+    ctx.strokeStyle = 'rgba(217, 119, 6, 0.36)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(512, 512, 370, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'rooftop') {
+    ctx.fillStyle = '#1b1e28';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let y = 0; y < size; y += 3) {
+      if (hash2D(y, 17) > 0.45) ctx.fillRect(0, y, size, 1);
+    }
+    ctx.strokeStyle = '#0e1018';
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= size; i += 128) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(220, 38, 38, 0.65)';
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(512, 512, 358, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.34)';
+    ctx.fillRect(390, 340, 42, 344);
+    ctx.fillRect(592, 340, 42, 344);
+    ctx.fillRect(390, 490, 244, 44);
+  } else if (stageId === 'arena') {
+    ctx.fillStyle = '#141928';
+    ctx.fillRect(0, 0, size, size);
+    const tile = 128;
+    for (let y = 0; y < size; y += tile) {
+      for (let x = 0; x < size; x += tile) {
+        const shade = ((x + y) / tile) % 2 === 0 ? 28 : 22;
+        ctx.fillStyle = `rgb(${shade}, ${shade + 6}, ${shade + 18})`;
+        ctx.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+      }
+    }
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.68)';
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(512, 512, 376, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.65)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(512, 512, 230, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'desert') {
+    ctx.fillStyle = '#92542b';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 4200; i++) {
+      const px = hash2D(i, 3) * size;
+      const py = hash2D(i, 7) * size;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 215, 170, 0.14)' : 'rgba(69, 26, 3, 0.16)';
+      ctx.fillRect(px, py, 5, 3);
+    }
+    ctx.strokeStyle = 'rgba(251, 146, 60, 0.42)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(512, 512, 360, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'forest') {
+    ctx.fillStyle = '#182b23';
+    ctx.fillRect(0, 0, size, size);
+    const tile = 128;
+    for (let y = 0; y < size; y += tile) {
+      for (let x = 0; x < size; x += tile) {
+        const g = 34 + Math.floor(hash2D(x, y) * 18);
+        ctx.fillStyle = `rgb(${g - 10}, ${g + 12}, ${g + 2})`;
+        ctx.fillRect(x + 4, y + 4, tile - 8, tile - 8);
+      }
+    }
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(512, 512, 355, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'industrial') {
+    ctx.fillStyle = '#1e1b18';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#11100f';
+    ctx.lineWidth = 5;
+    for (let i = 0; i <= size; i += 128) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    // Hazard stripes ring
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+    ctx.setLineDash([28, 18]);
+    ctx.lineWidth = 18;
+    ctx.beginPath();
+    ctx.arc(512, 512, 378, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (stageId === 'neoncity') {
+    ctx.fillStyle = '#0e0c1f';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.24)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= size; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(232, 121, 249, 0.72)';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(512, 512, 360, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(512, 512, 240, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    // dojo — warm polished hinoki wood planks
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 64) {
+      const tone = 82 + Math.floor(hash2D(y, 5) * 18);
+      ctx.fillStyle = `rgb(${tone + 12}, ${Math.floor(tone * 0.68)}, ${Math.floor(tone * 0.42)})`;
+      ctx.fillRect(0, y + 2, size, 60);
+      ctx.fillStyle = 'rgba(30, 14, 5, 0.35)';
+      ctx.fillRect(0, y, size, 2);
+    }
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.42)';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(512, 512, 368, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const albedoMap = new THREE.CanvasTexture(canvas);
+  albedoMap.colorSpace = THREE.SRGBColorSpace;
+  albedoMap.anisotropy = maxAnisotropy;
+
+  const normalMap = createNormalTexture(
+    512,
+    maxAnisotropy,
+    (u, v) => {
+      if (stageId === 'dojo') {
+        const seam = Math.abs(((v * 16) % 1) - 0.5) > 0.47 ? -0.3 : 0;
+        return seam + Math.sin(u * 50) * 0.025;
+      }
+      if (stageId === 'desert') {
+        return Math.sin(u * 40 + Math.cos(v * 20)) * 0.08;
+      }
+      const gx = Math.abs(((u * 8) % 1) - 0.5);
+      const gy = Math.abs(((v * 8) % 1) - 0.5);
+      const seam = gx > 0.48 || gy > 0.48 ? -0.35 : 0;
+      const grit = (hash2D(Math.floor(u * 256), Math.floor(v * 256)) - 0.5) * 0.08;
+      return seam + grit;
+    },
+    2.2,
+    1,
+  );
+
+  return {
+    albedoMap,
+    normalMap,
+    dispose: () => {
+      albedoMap.dispose();
+      normalMap.dispose();
+    },
+  };
+}

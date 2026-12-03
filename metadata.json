@@ -1,0 +1,6 @@
+{
+  "name": "Iron Fist III — 3D Martial Arts Tournament",
+  "description": "A Tekken 3-inspired 3D martial arts fighting game built with Three.js featuring articulated 3D fighters, combos, air juggles, sidesteps, and arcade tournament modes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

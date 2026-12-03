@@ -1,0 +1,599 @@
+import * as THREE from 'three';
+import { StageConfig } from './fighters';
+import { createArenaTextures } from './textures';
+
+export interface ArenaHandle {
+  group: THREE.Group;
+  update: (dt: number, elapsed: number) => void;
+  dispose: () => void;
+}
+
+function createSkylineWindowTexture(maxAnisotropy: number, neonTint = false): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = neonTint ? '#090717' : '#0f131f';
+  ctx.fillRect(0, 0, 256, 512);
+
+  for (let y = 16; y < 496; y += 18) {
+    for (let x = 14; x < 242; x += 22) {
+      const lit = Math.sin(x * 13.7 + y * 7.3) > 0.1;
+      if (lit) {
+        if (neonTint) {
+          ctx.fillStyle =
+            (x + y) % 3 === 0
+              ? 'rgba(34, 211, 238, 0.85)'
+              : (x + y) % 5 === 0
+                ? 'rgba(232, 121, 249, 0.85)'
+                : 'rgba(251, 191, 36, 0.72)';
+        } else {
+          ctx.fillStyle =
+            (x + y) % 5 === 0 ? 'rgba(251, 191, 36, 0.78)' : 'rgba(186, 230, 253, 0.65)';
+        }
+        ctx.fillRect(x, y, 14, 9);
+      } else {
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+        ctx.fillRect(x, y, 14, 9);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAnisotropy;
+  return tex;
+}
+
+export function buildArena(
+  stage: StageConfig,
+  maxAnisotropy: number,
+  isSoftwareGl: boolean,
+): ArenaHandle {
+  const group = new THREE.Group();
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const arenaTex = createArenaTextures(stage.id, maxAnisotropy);
+
+  const outerColors: Record<StageConfig['id'], number> = {
+    temple: 0x0e1320,
+    rooftop: 0x0b0c14,
+    arena: 0x090c18,
+    desert: 0x5c3419,
+    forest: 0x0a1c15,
+    industrial: 0x15110e,
+    neoncity: 0x080614,
+    dojo: 0x160f0b,
+  };
+
+  const outerGround = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(180, 180)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: outerColors[stage.id],
+        roughness: stage.id === 'neoncity' ? 0.28 : 0.88,
+        metalness: stage.id === 'neoncity' ? 0.45 : 0.08,
+      }),
+    ),
+  );
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.y = -0.22;
+  outerGround.receiveShadow = true;
+  group.add(outerGround);
+
+  const platform = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(9.6, 10.4, 0.4, 64)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: stage.id === 'desert' ? 0x7c4421 : stage.id === 'dojo' ? 0x3b2314 : 0x1b1e29,
+        roughness: 0.58,
+        metalness: stage.id === 'rooftop' || stage.id === 'industrial' || stage.id === 'neoncity' ? 0.58 : 0.14,
+      }),
+    ),
+  );
+  platform.position.y = -0.2;
+  platform.receiveShadow = true;
+  group.add(platform);
+
+  const reflectiveFloor =
+    stage.id === 'neoncity' || stage.id === 'dojo' || stage.id === 'arena' || stage.id === 'rooftop';
+
+  const combatSurface = new THREE.Mesh(
+    trackGeo(new THREE.CircleGeometry(9.45, 64)),
+    trackMat(
+      new THREE.MeshPhysicalMaterial({
+        map: arenaTex.albedoMap,
+        normalMap: arenaTex.normalMap,
+        normalScale: new THREE.Vector2(0.85, 0.85),
+        roughness: stage.id === 'neoncity' ? 0.16 : reflectiveFloor ? 0.28 : 0.62,
+        metalness: stage.id === 'rooftop' || stage.id === 'industrial' ? 0.46 : stage.id === 'neoncity' ? 0.35 : 0.12,
+        clearcoat: reflectiveFloor ? 0.72 : 0.08,
+        clearcoatRoughness: stage.id === 'neoncity' ? 0.14 : 0.25,
+      }),
+    ),
+  );
+  combatSurface.rotation.x = -Math.PI / 2;
+  combatSurface.position.y = 0.004;
+  combatSurface.receiveShadow = true;
+  group.add(combatSurface);
+
+  const rimColor = new THREE.Color(stage.accentColor);
+  const rimRing = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(9.5, 0.13, 16, 72)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: rimColor,
+        emissive: stage.id === 'neoncity' || stage.id === 'arena' ? rimColor : new THREE.Color(0x000000),
+        emissiveIntensity: stage.id === 'neoncity' ? 0.9 : stage.id === 'arena' ? 0.35 : 0,
+        roughness: 0.28,
+        metalness: 0.78,
+      }),
+    ),
+  );
+  rimRing.rotation.x = Math.PI / 2;
+  rimRing.position.y = 0.015;
+  group.add(rimRing);
+
+  const flickerLights: THREE.PointLight[] = [];
+  const animatedBeams: THREE.Mesh[] = [];
+  const animatedBanners: THREE.Mesh[] = [];
+  const beaconMeshes: THREE.Mesh[] = [];
+  const spinningProps: THREE.Object3D[] = [];
+
+  if (stage.id === 'temple') {
+    const woodMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x7c1d24, roughness: 0.54, metalness: 0.1 }));
+    const darkSlateMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1e2b, roughness: 0.58, metalness: 0.22 }));
+    const stoneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x475569, normalMap: arenaTex.normalMap, roughness: 0.84 }));
+    const lanternGlowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 1.9 }));
+    const bannerMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.78, side: THREE.DoubleSide }));
+
+    const toriiGroup = new THREE.Group();
+    toriiGroup.position.set(0, 0, -10.5);
+    [-2.75, 2.75].forEach((px) => {
+      const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.5, 0.55, 20)), stoneMat);
+      plinth.position.set(px, 0.275, 0);
+      toriiGroup.add(plinth);
+      const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.32, 6.4, 20)), woodMat);
+      col.position.set(px, 3.4, 0);
+      col.castShadow = !isSoftwareGl;
+      toriiGroup.add(col);
+    });
+    const nuki = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 7.2, 16)), woodMat);
+    nuki.rotation.z = Math.PI / 2;
+    nuki.position.set(0, 5.25, 0);
+    toriiGroup.add(nuki);
+    const kasagiCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-4.5, 6.65, 0),
+      new THREE.Vector3(-2.4, 6.25, 0),
+      new THREE.Vector3(0, 6.18, 0),
+      new THREE.Vector3(2.4, 6.25, 0),
+      new THREE.Vector3(4.5, 6.65, 0),
+    ]);
+    const kasagi = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(kasagiCurve, 28, 0.24, 12, false)), darkSlateMat);
+    kasagi.scale.set(1, 0.8, 1.35);
+    toriiGroup.add(kasagi);
+    [-1.7, 1.7].forEach((bx) => {
+      const banner = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(0.55, 1.85)), bannerMat);
+      banner.position.set(bx, 4.3, 0.22);
+      toriiGroup.add(banner);
+      animatedBanners.push(banner);
+    });
+    group.add(toriiGroup);
+
+    const lanternPositions: [number, number][] = [[-6.8, -5.2], [6.8, -5.2], [-8.3, 2.2], [8.3, 2.2]];
+    lanternPositions.forEach(([lx, lz], idx) => {
+      const lGroup = new THREE.Group();
+      lGroup.position.set(lx, 0, lz);
+      const ped = new THREE.Mesh(
+        trackGeo(
+          new THREE.LatheGeometry(
+            [
+              new THREE.Vector2(0.46, 0),
+              new THREE.Vector2(0.42, 0.32),
+              new THREE.Vector2(0.22, 0.55),
+              new THREE.Vector2(0.18, 1.55),
+              new THREE.Vector2(0.36, 1.78),
+              new THREE.Vector2(0.01, 1.82),
+            ],
+            20,
+          ),
+        ),
+        stoneMat,
+      );
+      lGroup.add(ped);
+      const fireBox = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.27, 0.27, 0.52, 16)), lanternGlowMat);
+      fireBox.position.y = 2.08;
+      lGroup.add(fireBox);
+      const roof = new THREE.Mesh(
+        trackGeo(
+          new THREE.LatheGeometry(
+            [new THREE.Vector2(0.58, 2.34), new THREE.Vector2(0.42, 2.48), new THREE.Vector2(0.18, 2.66), new THREE.Vector2(0, 2.92)],
+            20,
+          ),
+        ),
+        darkSlateMat,
+      );
+      lGroup.add(roof);
+      group.add(lGroup);
+      if (idx < 2) {
+        const pt = new THREE.PointLight(0xf59e0b, 3.6, 16, 1.4);
+        pt.position.set(lx, 2.2, lz);
+        group.add(pt);
+        flickerLights.push(pt);
+      }
+    });
+
+    const moon = new THREE.Mesh(
+      trackGeo(new THREE.CircleGeometry(4.6, 48)),
+      trackMat(new THREE.MeshBasicMaterial({ color: 0xfef3c7, fog: false })),
+    );
+    moon.position.set(0, 15.5, -54);
+    group.add(moon);
+  } else if (stage.id === 'rooftop' || stage.id === 'neoncity') {
+    const isNeon = stage.id === 'neoncity';
+    const steelMat = trackMat(new THREE.MeshStandardMaterial({ color: isNeon ? 0x1e1b4b : 0x334155, roughness: 0.28, metalness: 0.85 }));
+    const beaconColor = isNeon ? 0x22d3ee : 0xef4444;
+    const beaconMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: beaconColor, emissive: beaconColor, emissiveIntensity: 2.5, roughness: 0.25 }),
+    );
+    const postCoords: [number, number][] = [[-7.4, -5.4], [7.4, -5.4], [-7.4, 5.4], [7.4, 5.4]];
+    postCoords.forEach(([px, pz], idx) => {
+      const pylon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 3.2, 16)), steelMat);
+      pylon.position.set(px, 1.6, pz);
+      group.add(pylon);
+      const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 16, 14)), beaconMat.clone());
+      materials.push(beacon.material as THREE.Material);
+      beacon.position.set(px, 3.3, pz);
+      group.add(beacon);
+      beaconMeshes.push(beacon);
+      if (idx < 2) {
+        const pt = new THREE.PointLight(beaconColor, 3.8, 18, 1.4);
+        pt.position.set(px, 3.3, pz);
+        group.add(pt);
+        flickerLights.push(pt);
+      }
+    });
+
+    if (isNeon) {
+      // Twin glowing hologram neon arches
+      [-5.2, -10.5].forEach((az, idx) => {
+        const archCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-8.5, 0, az),
+          new THREE.Vector3(-6.8, 6.4, az),
+          new THREE.Vector3(0, 7.8, az),
+          new THREE.Vector3(6.8, 6.4, az),
+          new THREE.Vector3(8.5, 0, az),
+        ]);
+        const neonMat = trackMat(
+          new THREE.MeshStandardMaterial({
+            color: idx === 0 ? 0x22d3ee : 0xe879f9,
+            emissive: idx === 0 ? 0x22d3ee : 0xe879f9,
+            emissiveIntensity: 2.1,
+            roughness: 0.2,
+          }),
+        );
+        group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.16, 12, false)), neonMat));
+      });
+    } else {
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-9.2, 0, -5.6),
+        new THREE.Vector3(-7.4, 6.8, -5.6),
+        new THREE.Vector3(0, 8.2, -5.6),
+        new THREE.Vector3(7.4, 6.8, -5.6),
+        new THREE.Vector3(9.2, 0, -5.6),
+      ]);
+      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.18, 12, false)), steelMat));
+    }
+
+    const searchMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: isNeon ? 0xe879f9 : 0x60a5fa,
+        transparent: true,
+        opacity: 0.06,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    [-9.5, 9.5].forEach((sx) => {
+      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.2, 24, 24, 1, true)), searchMat);
+      cone.position.set(sx, 8, -14);
+      cone.rotation.z = sx < 0 ? -0.45 : 0.45;
+      group.add(cone);
+      animatedBeams.push(cone);
+    });
+
+    const winTex = createSkylineWindowTexture(maxAnisotropy, isNeon);
+    textures.push(winTex);
+    const bldgMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        map: winTex,
+        emissiveMap: winTex,
+        emissive: 0xffffff,
+        emissiveIntensity: isNeon ? 0.85 : 0.55,
+        roughness: 0.4,
+        metalness: 0.5,
+      }),
+    );
+    for (let i = -6; i <= 6; i++) {
+      const h = 14 + ((Math.abs(i * 7) + 3) % 14);
+      const bldg = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, h, 4.6)), bldgMat);
+      bldg.position.set(i * 6.8, h / 2 - 6, -28 - (Math.abs(i) % 3) * 5.5);
+      group.add(bldg);
+    }
+  } else if (stage.id === 'arena') {
+    // Grand Colosseum Stadium Tiers + Overhead Spotlights + Jumbotron Ring
+    const tierMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 }));
+    const crowdDotMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    for (let r = 0; r < 3; r++) {
+      const ring = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(14 + r * 3.5, 13.5 + r * 3.5, 2.2, 48, 1, true, Math.PI * 0.15, Math.PI * 0.7)),
+        tierMat,
+      );
+      ring.position.set(0, 1.2 + r * 2.1, 0);
+      ring.rotation.y = Math.PI;
+      group.add(ring);
+    }
+    const haloRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(8.5, 0.24, 16, 64)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 1.6 })),
+    );
+    haloRing.rotation.x = Math.PI / 2;
+    haloRing.position.set(0, 8.8, -2);
+    group.add(haloRing);
+
+    const beamMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.06,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    [-6.5, 0, 6.5].forEach((sx) => {
+      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.4, 16, 24, 1, true)), beamMat);
+      cone.position.set(sx, 8.2, -3.5);
+      group.add(cone);
+      animatedBeams.push(cone);
+    });
+    // Stadium corner lights
+    [-7.5, 7.5].forEach((lx) => {
+      const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 12, 10)), crowdDotMat);
+      bulb.position.set(lx, 7.5, -6);
+      group.add(bulb);
+      const pt = new THREE.PointLight(0x38bdf8, 4.2, 22, 1.3);
+      pt.position.set(lx, 7.5, -5.5);
+      group.add(pt);
+      flickerLights.push(pt);
+    });
+  } else if (stage.id === 'desert') {
+    // Scorched Desert Canyon + Ancient Sandstone Obelisks + Blazing Sun
+    const sandstoneMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.86, metalness: 0.05 }));
+    const ruinCoords: [number, number, number][] = [
+      [-8.5, 5.4, -7.2],
+      [8.5, 6.1, -7.2],
+      [-12.0, 7.2, -13.5],
+      [12.0, 6.5, -13.5],
+    ];
+    ruinCoords.forEach(([rx, rh, rz]) => {
+      const obelisk = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.45, 0.72, rh, 6)), sandstoneMat);
+      obelisk.position.set(rx, rh / 2, rz);
+      obelisk.castShadow = !isSoftwareGl;
+      group.add(obelisk);
+    });
+    const sun = new THREE.Mesh(
+      trackGeo(new THREE.CircleGeometry(6.2, 48)),
+      trackMat(new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false })),
+    );
+    sun.position.set(0, 13.5, -52);
+    group.add(sun);
+
+    const mesa = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(18, 26, 12, 16)),
+      sandstoneMat,
+    );
+    mesa.position.set(-22, 5, -36);
+    group.add(mesa);
+    const mesa2 = mesa.clone();
+    mesa2.position.set(24, 4.5, -38);
+    group.add(mesa2);
+
+    const torchPt = new THREE.PointLight(0xf97316, 4.4, 24, 1.3);
+    torchPt.position.set(0, 6, -6);
+    group.add(torchPt);
+    flickerLights.push(torchPt);
+  } else if (stage.id === 'forest') {
+    // Mist Bamboo Forest + Glowing Emerald Shrine Stone + Tall Bamboo Grove
+    const bambooMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.46, metalness: 0.06 }));
+    const mossyStone = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.82 }));
+    for (let i = -8; i <= 8; i++) {
+      if (Math.abs(i) < 2) continue;
+      const stalk = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 9 + (Math.abs(i) % 3) * 1.4, 12)),
+        bambooMat,
+      );
+      stalk.position.set(i * 1.9, 4.5, -7.5 - (Math.abs(i) % 4) * 2.2);
+      stalk.rotation.z = Math.sin(i * 2.1) * 0.06;
+      group.add(stalk);
+    }
+    [-7.5, 7.5].forEach((sx) => {
+      const rock = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 1)), mossyStone);
+      rock.scale.set(1.2, 0.75, 1.1);
+      rock.position.set(sx, 0.55, -5.8);
+      group.add(rock);
+    });
+    const forestPt = new THREE.PointLight(0x34d399, 4.0, 22, 1.3);
+    forestPt.position.set(0, 6.2, -5);
+    group.add(forestPt);
+    flickerLights.push(forestPt);
+  } else if (stage.id === 'industrial') {
+    // Heavy Foundry Reactors + Molten Vat Glow + Rotating Turbines
+    const ironMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.42, metalness: 0.85 }));
+    const lavaGlowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xea580c, emissiveIntensity: 2.2 }));
+    [-7.8, 7.8].forEach((fx) => {
+      const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.15, 5.2, 20)), ironMat);
+      tank.position.set(fx, 2.6, -7.2);
+      group.add(tank);
+      const coreRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.16, 0.12, 12, 28)), lavaGlowMat);
+      coreRing.rotation.x = Math.PI / 2;
+      coreRing.position.set(fx, 2.4, -7.2);
+      group.add(coreRing);
+    });
+    // Giant background cooling fan turbine
+    const fanGroup = new THREE.Group();
+    fanGroup.position.set(0, 4.8, -13);
+    const fanRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.8, 0.25, 14, 36)), ironMat);
+    fanGroup.add(fanRim);
+    for (let b = 0; b < 4; b++) {
+      const blade = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 7.2, 0.12)), ironMat);
+      blade.rotation.z = (b * Math.PI) / 4;
+      fanGroup.add(blade);
+    }
+    group.add(fanGroup);
+    spinningProps.push(fanGroup);
+
+    const forgePt = new THREE.PointLight(0xf97316, 4.8, 22, 1.3);
+    forgePt.position.set(0, 3.2, -7);
+    group.add(forgePt);
+    flickerLights.push(forgePt);
+  } else {
+    // Imperial Timber Dojo — Shoji screens + Hanging Scroll + Warm Braziers
+    const timberMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.58 }));
+    const shojiMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+        roughness: 0.85,
+      }),
+    );
+    const backWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(20, 7.5, 0.4)), timberMat);
+    backWall.position.set(0, 3.75, -10.2);
+    group.add(backWall);
+
+    [-5.5, 0, 5.5].forEach((sx) => {
+      const panel = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(3.6, 4.6)), shojiMat);
+      panel.position.set(sx, 3.6, -9.96);
+      group.add(panel);
+    });
+
+    [-7.2, 7.2].forEach((px) => {
+      const pillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.32, 7.5, 16)), timberMat);
+      pillar.position.set(px, 3.75, -7.8);
+      group.add(pillar);
+    });
+
+    const dojoPt = new THREE.PointLight(0xfbbf24, 3.8, 22, 1.3);
+    dojoPt.position.set(0, 5.4, -4);
+    group.add(dojoPt);
+    flickerLights.push(dojoPt);
+  }
+
+  // Stage-matched Instanced Atmospheric Particles
+  const particleCount = isSoftwareGl ? 36 : 64;
+  const isRain = stage.id === 'neoncity';
+  const petalGeo = trackGeo(isRain ? new THREE.PlaneGeometry(0.03, 0.34) : new THREE.PlaneGeometry(0.14, 0.085));
+  const particleColors: Record<StageConfig['id'], number> = {
+    temple: 0xfda4af,
+    rooftop: 0xfb923c,
+    arena: 0x7dd3fc,
+    desert: 0xfdba74,
+    forest: 0x6ee7b7,
+    industrial: 0xf97316,
+    neoncity: 0x22d3ee,
+    dojo: 0xfde68a,
+  };
+  const petalMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: particleColors[stage.id],
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: isRain ? 0.55 : 0.78,
+    }),
+  );
+  const petals = new THREE.InstancedMesh(petalGeo, petalMat, particleCount);
+  petals.frustumCulled = false;
+
+  const petalStates = Array.from({ length: particleCount }, (_, i) => ({
+    x: ((i * 37) % 20) - 10,
+    y: ((i * 19) % 8) + 0.4,
+    z: ((i * 23) % 16) - 8,
+    speedY: isRain ? 6.5 + (i % 4) * 1.4 : 0.48 + (i % 5) * 0.15,
+    phase: i * 0.7,
+  }));
+
+  const dummy = new THREE.Object3D();
+  group.add(petals);
+
+  const risingParticles = stage.id === 'rooftop' || stage.id === 'industrial';
+
+  const update = (dt: number, elapsed: number) => {
+    for (let i = 0; i < particleCount; i++) {
+      const p = petalStates[i];
+      if (risingParticles) {
+        p.y += p.speedY * dt;
+        p.x += Math.cos(elapsed * 1.9 + p.phase) * 0.36 * dt;
+        if (p.y > 7.8) p.y = 0.2;
+      } else {
+        p.y -= p.speedY * dt;
+        p.x += (isRain ? 0.25 : Math.sin(elapsed * 1.4 + p.phase) * 0.48) * dt;
+        if (p.y < 0.1) p.y = 7.8;
+      }
+      dummy.position.set(p.x, p.y, p.z);
+      if (isRain) {
+        dummy.rotation.set(0, 0, -0.06);
+      } else {
+        dummy.rotation.set(elapsed + p.phase, elapsed * 1.3 + p.phase, p.phase);
+      }
+      dummy.updateMatrix();
+      petals.setMatrixAt(i, dummy.matrix);
+    }
+    petals.instanceMatrix.needsUpdate = true;
+
+    flickerLights.forEach((light, i) => {
+      light.intensity = 3.5 + Math.sin(elapsed * 5.2 + i * 2) * 0.5;
+    });
+
+    animatedBanners.forEach((b, i) => {
+      b.rotation.x = Math.sin(elapsed * 2.2 + i) * 0.08;
+    });
+
+    animatedBeams.forEach((beam, i) => {
+      beam.rotation.z = (i % 2 === 0 ? -0.35 : 0.35) + Math.sin(elapsed * 0.9 + i * 1.6) * 0.32;
+    });
+
+    beaconMeshes.forEach((b, i) => {
+      const m = b.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 1.4 + Math.max(0, Math.sin(elapsed * 4.5 + i)) * 2.2;
+    });
+
+    spinningProps.forEach((prop) => {
+      prop.rotation.z = elapsed * 1.4;
+    });
+  };
+
+  return {
+    group,
+    update,
+    dispose: () => {
+      arenaTex.dispose();
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+    },
+  };
+}
