@@ -1,11 +1,23 @@
 import React, { useState } from 'react';
-import { Check, Coins, Lock, ShoppingBag, Sparkles, Star, X } from 'lucide-react';
+import {
+  Check,
+  Coins,
+  Gem,
+  Lock,
+  MapPin,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Trophy,
+  X,
+} from 'lucide-react';
 import {
   COSMETIC_ITEMS,
   CosmeticSlot,
   FIGHTER_UNLOCK_INFO,
+  STAGE_UNLOCK_INFO,
 } from '../game/catalog';
-import { FIGHTERS } from '../game/fighters';
+import { FIGHTERS, STAGES, StageId, TOURNAMENTS } from '../game/fighters';
 import {
   PlayerProgress,
   getEquippedCosmetics,
@@ -15,22 +27,28 @@ interface StoreModalProps {
   progress: PlayerProgress;
   activeFighterId: string;
   onSelectActiveFighter: (id: string) => void;
-  onBuyFighter: (fighterId: string, currency: 'gold' | 'points') => void;
-  onBuyCosmetic: (itemId: string, currency: 'gold' | 'points') => void;
+  onBuyFighter: (fighterId: string, currency: 'gold' | 'points' | 'gems') => void;
+  onBuyCosmetic: (itemId: string, currency: 'gold' | 'points' | 'gems') => void;
+  onBuyStage: (stageId: StageId, currency: 'gold' | 'gems') => void;
+  onBuyTournament: (tournamentId: string, currency: 'gold' | 'gems') => void;
   onEquipCosmetic: (fighterId: string, slot: CosmeticSlot, itemId: string) => void;
   onWatchRewardedAd: () => void;
   onClose: () => void;
 }
 
-type StoreTab = 'fighters' | CosmeticSlot;
+type StoreTab = 'fighters' | 'stages' | 'tournaments' | CosmeticSlot;
 
 const TABS: Array<{ id: StoreTab; label: string }> = [
   { id: 'fighters', label: 'Fighters' },
+  { id: 'stages', label: 'World Arenas' },
+  { id: 'tournaments', label: 'Tournaments' },
   { id: 'outfit', label: 'Outfits' },
   { id: 'gloves', label: 'Gloves' },
+  { id: 'shoes', label: 'Shoes' },
   { id: 'mask', label: 'Masks' },
   { id: 'hairstyle', label: 'Hairstyles' },
   { id: 'accessory', label: 'Accessories' },
+  { id: 'vfx', label: 'Visual FX' },
 ];
 
 export const StoreModal: React.FC<StoreModalProps> = ({
@@ -39,6 +57,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   onSelectActiveFighter,
   onBuyFighter,
   onBuyCosmetic,
+  onBuyStage,
+  onBuyTournament,
   onEquipCosmetic,
   onWatchRewardedAd,
   onClose,
@@ -47,12 +67,12 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const activeFighter = FIGHTERS.find((f) => f.id === activeFighterId) || FIGHTERS[0];
   const equipped = getEquippedCosmetics(progress, activeFighter.id);
 
-  const slotItems =
-    tab === 'fighters' ? [] : COSMETIC_ITEMS.filter((item) => item.slot === tab);
+  const isCosmeticTab = tab !== 'fighters' && tab !== 'stages' && tab !== 'tournaments';
+  const slotItems = isCosmeticTab ? COSMETIC_ITEMS.filter((item) => item.slot === tab) : [];
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/80">
-      <div className="w-full max-w-4xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
+      <div className="w-full max-w-5xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -61,20 +81,24 @@ export const StoreModal: React.FC<StoreModalProps> = ({
             </div>
             <div>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
-                IRON ARMORY &amp; STORE
+                IRON ARMORY &amp; GLOBAL STORE
               </h2>
               <p className="text-xs text-stone-400">
-                Unlock championship fighters &amp; equip custom 3D gear on {activeFighter.name}
+                Unlock fighters, world stages, tournaments &amp; equip 3D gear on {activeFighter.name}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-xs font-mono-num text-amber-300">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-xs font-mono-num text-amber-300">
               <Coins className="w-3.5 h-3.5 text-amber-400" />
               <span>{progress.coins} Gold</span>
             </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-xs font-mono-num text-sky-300">
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-cyan-500/15 border border-cyan-400/40 text-xs font-mono-num text-cyan-300">
+              <Gem className="w-3.5 h-3.5 text-cyan-400" />
+              <span>{progress.gems} Gems</span>
+            </div>
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-xs font-mono-num text-sky-300">
               <Star className="w-3.5 h-3.5 text-sky-400" />
               <span>{progress.points} Pts</span>
             </div>
@@ -90,7 +114,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         </div>
 
         {/* Active Fighter Selector for Cosmetics */}
-        {tab !== 'fighters' && (
+        {isCosmeticTab && (
           <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-b border-white/10 text-xs">
             <span className="text-stone-400 font-semibold">Customizing Fighter:</span>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -119,7 +143,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-display font-bold tracking-wide whitespace-nowrap transition-colors cursor-pointer ${
+              className={`px-3 py-1.5 rounded-md text-xs font-display font-bold tracking-wide whitespace-nowrap transition-colors cursor-pointer ${
                 tab === t.id
                   ? 'bg-gradient-to-r from-red-600 to-amber-500 text-white'
                   : 'bg-[#141826] border border-white/10 text-stone-300 hover:text-white'
@@ -132,17 +156,19 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
         {/* Store Grid */}
         <div className="flex-1 overflow-y-auto pr-1">
-          {tab === 'fighters' ? (
+          {tab === 'fighters' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {FIGHTERS.map((fighter) => {
                 const unlocked = progress.unlockedFighters.includes(fighter.id);
                 const info = FIGHTER_UNLOCK_INFO[fighter.id] || {
                   costGold: 0,
                   costPoints: 0,
+                  costGems: 0,
                   requiredLevel: 1,
                 };
                 const canGold = progress.coins >= info.costGold;
                 const canPoints = progress.points >= info.costPoints;
+                const canGems = progress.gems >= info.costGems;
 
                 return (
                   <div
@@ -161,6 +187,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                             unlocked ? '' : 'brightness-75'
                           }`}
                         />
+                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-semibold text-stone-200">
+                          {fighter.region}
+                        </div>
                         <div className="absolute top-2 right-2">
                           {unlocked ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-stone-950">
@@ -176,7 +205,9 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                       <h3 className="font-display font-bold text-base text-white">
                         {fighter.name}
                       </h3>
-                      <div className="text-[11px] text-amber-300 mb-1">{fighter.styleLabel}</div>
+                      <div className="text-[11px] text-amber-300 mb-1">
+                        {fighter.styleLabel} · {fighter.origin}
+                      </div>
                       <p className="text-[11px] text-stone-400 line-clamp-2 mb-3">
                         {fighter.bio}
                       </p>
@@ -194,22 +225,30 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         Customize Gear
                       </button>
                     ) : (
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className="grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
                           disabled={!canGold}
                           onClick={() => onBuyFighter(fighter.id, 'gold')}
-                          className="min-h-[38px] px-2 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          className="min-h-[38px] px-1.5 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
                         >
-                          {info.costGold} Gold
+                          {info.costGold}G
                         </button>
                         <button
                           type="button"
                           disabled={!canPoints}
                           onClick={() => onBuyFighter(fighter.id, 'points')}
-                          className="min-h-[38px] px-2 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          className="min-h-[38px] px-1.5 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
                         >
-                          {info.costPoints} Pts
+                          {info.costPoints}P
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canGems}
+                          onClick={() => onBuyFighter(fighter.id, 'gems')}
+                          className="min-h-[38px] px-1.5 rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
+                        >
+                          {info.costGems} Gem
                         </button>
                       </div>
                     )}
@@ -217,7 +256,145 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 );
               })}
             </div>
-          ) : (
+          )}
+
+          {tab === 'stages' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {STAGES.map((stage) => {
+                const unlocked = progress.unlockedStages.includes(stage.id);
+                const info = STAGE_UNLOCK_INFO[stage.id] || { costGold: 0, costGems: 0 };
+                const canGold = progress.coins >= info.costGold;
+                const canGems = progress.gems >= info.costGems;
+                return (
+                  <div
+                    key={stage.id}
+                    className={`rounded-lg border p-3.5 flex flex-col justify-between bg-[#121624] ${
+                      unlocked ? 'border-emerald-500/40' : 'border-white/12'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                          <MapPin className="w-3.5 h-3.5" /> {stage.country}
+                        </span>
+                        {unlocked ? (
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-stone-950">
+                            UNLOCKED
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-black/80 border border-amber-400/50 text-[10px] font-bold text-amber-300">
+                            LOCKED
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display font-bold text-base text-white">
+                        {stage.name}
+                      </h3>
+                      <p className="text-xs text-stone-400 mt-1">{stage.subtitle}</p>
+                      <div className="text-[11px] text-sky-300 mt-2 mb-3">
+                        Pickups: {stage.bonusTheme}
+                      </div>
+                    </div>
+
+                    {unlocked ? (
+                      <div className="py-2 rounded-md bg-emerald-500/12 border border-emerald-400/30 text-center text-xs font-semibold text-emerald-300">
+                        Available in Arena Select
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={!canGold}
+                          onClick={() => onBuyStage(stage.id, 'gold')}
+                          className="min-h-[38px] rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                        >
+                          {info.costGold} Gold
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canGems}
+                          onClick={() => onBuyStage(stage.id, 'gems')}
+                          className="min-h-[38px] rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                        >
+                          {info.costGems} Gems
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {tab === 'tournaments' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {TOURNAMENTS.map((tour) => {
+                const unlocked = progress.unlockedTournaments.includes(tour.id);
+                const canGold = progress.coins >= tour.costGold;
+                const canGems = progress.gems >= tour.costGems;
+                return (
+                  <div
+                    key={tour.id}
+                    className={`rounded-lg border p-4 flex flex-col justify-between bg-[#121624] ${
+                      unlocked ? 'border-emerald-500/40' : 'border-white/12'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <Trophy className="w-5 h-5 text-amber-400" />
+                        {unlocked ? (
+                          <span className="px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-stone-950">
+                            OPEN ACCESS
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded bg-black/80 border border-amber-400/50 text-[10px] font-bold text-amber-300">
+                            LOCKED CIRCUIT
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="font-display font-bold text-lg text-white">{tour.name}</h3>
+                      <p className="text-xs text-stone-400 mt-1">{tour.subtitle}</p>
+                      <div className="mt-3 p-2.5 rounded bg-[#0c0f19] border border-white/10 text-[11px] space-y-1">
+                        <div className="text-stone-400">Champion Grand Payout:</div>
+                        <div className="font-mono-num font-bold text-amber-300">
+                          +{tour.rewardGold} Gold · +{tour.rewardGems} Gems · +{tour.rewardPoints} Pts
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      {unlocked ? (
+                        <div className="py-2 rounded-md bg-emerald-500/12 border border-emerald-400/30 text-center text-xs font-semibold text-emerald-300">
+                          Ready in Tournament Mode
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={!canGold}
+                            onClick={() => onBuyTournament(tour.id, 'gold')}
+                            className="min-h-[38px] rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          >
+                            {tour.costGold} Gold
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canGems}
+                            onClick={() => onBuyTournament(tour.id, 'gems')}
+                            className="min-h-[38px] rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          >
+                            {tour.costGems} Gems
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {isCosmeticTab && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {slotItems.map((item) => {
                 const owned = progress.unlockedCosmetics.includes(item.id);
@@ -227,6 +404,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                   (!currentEquippedId && item.costGold === 0);
                 const canGold = progress.coins >= item.costGold;
                 const canPoints = progress.points >= item.costPoints;
+                const canGems = progress.gems >= item.costGems;
 
                 return (
                   <div
@@ -284,22 +462,30 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                         {isEquipped ? 'Equipped' : `Equip on ${activeFighter.name.split(' ')[0]}`}
                       </button>
                     ) : (
-                      <div className="grid grid-cols-2 gap-1.5">
+                      <div className="grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
                           disabled={!canGold}
                           onClick={() => onBuyCosmetic(item.id, 'gold')}
-                          className="min-h-[38px] px-2 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          className="min-h-[38px] px-1.5 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
                         >
-                          {item.costGold} Gold
+                          {item.costGold}G
                         </button>
                         <button
                           type="button"
                           disabled={!canPoints}
                           onClick={() => onBuyCosmetic(item.id, 'points')}
-                          className="min-h-[38px] px-2 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-xs cursor-pointer"
+                          className="min-h-[38px] px-1.5 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
                         >
-                          {item.costPoints} Pts
+                          {item.costPoints}P
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!canGems}
+                          onClick={() => onBuyCosmetic(item.id, 'gems')}
+                          className="min-h-[38px] px-1.5 rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
+                        >
+                          {item.costGems} Gem
                         </button>
                       </div>
                     )}
@@ -313,7 +499,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         {/* Footer */}
         <div className="pt-3 mt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-stone-400">
-            Earn Gold &amp; Points from matches, stage pickups, daily rewards &amp; achievements.
+            Earn Gold, Gems &amp; Points from matches, Lucky Wheel, missions, and tournaments.
           </span>
           <button
             type="button"

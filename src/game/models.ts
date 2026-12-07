@@ -6,6 +6,8 @@ import {
   CosmeticHairStyle,
   CosmeticMaskStyle,
   CosmeticOutfitStyle,
+  CosmeticShoesStyle,
+  CosmeticVfxStyle,
   EquippedCosmetics,
 } from './catalog';
 import { CharacterStyle, FighterProfile } from './fighters';
@@ -30,6 +32,9 @@ export interface FighterRig {
   rightFootTrail: THREE.Mesh;
   rageGlowRing: THREE.Mesh;
   contactShadow: THREE.Mesh;
+  vfxAuraActive: boolean;
+  vfxTrailHex?: number;
+  vfxAuraColorHex: number;
   materialsToFlash: THREE.MeshStandardMaterial[];
   baseEmissives: THREE.Color[];
   dispose: () => void;
@@ -187,9 +192,11 @@ export function buildFighterRig(
 
   const outfitStyle = resolveStyleKey<CosmeticOutfitStyle>(equippedCosmetics.outfit, 'default');
   const glovesStyle = resolveStyleKey<CosmeticGlovesStyle>(equippedCosmetics.gloves, 'default');
+  const shoesStyle = resolveStyleKey<CosmeticShoesStyle>(equippedCosmetics.shoes, 'default');
   const maskStyle = resolveStyleKey<CosmeticMaskStyle>(equippedCosmetics.mask, 'none');
   const hairStyle = resolveStyleKey<CosmeticHairStyle>(equippedCosmetics.hairstyle, 'default');
   const accStyle = resolveStyleKey<CosmeticAccessoryStyle>(equippedCosmetics.accessory, 'none');
+  const vfxStyle = resolveStyleKey<CosmeticVfxStyle>(equippedCosmetics.vfx, 'none');
 
   const p = profile.palette;
   const topColor = new THREE.Color(p.top);
@@ -197,6 +204,7 @@ export function buildFighterRig(
   const trimColor = new THREE.Color(p.trim);
   const gloveColor = new THREE.Color(p.gloves);
   const hairColor = new THREE.Color(p.hair);
+  const shoeColor = new THREE.Color(p.shoes);
 
   if (outfitStyle === 'crimson_dragon') {
     topColor.set('#881313');
@@ -226,6 +234,16 @@ export function buildFighterRig(
     gloveColor.set('#ca8a04');
   }
 
+  if (shoesStyle === 'striker_cleats') {
+    shoeColor.set('#16a34a');
+  } else if (shoesStyle === 'crimson_runners') {
+    shoeColor.set('#dc2626');
+  } else if (shoesStyle === 'cyber_boots') {
+    shoeColor.set('#0e7490');
+  } else if (shoesStyle === 'gold_greaves') {
+    shoeColor.set('#d97706');
+  }
+
   if (hairStyle === 'silver_master') {
     hairColor.set('#e2e8f0');
   } else if (hairStyle === 'razor_mohawk') {
@@ -240,11 +258,36 @@ export function buildFighterRig(
     trimColor.offsetHSL(0.42, 0, 0.04);
   }
 
+  let vfxAuraActive = false;
+  let vfxTrailHex: number | undefined;
+  let vfxAuraColorHex = 0xe11d48;
+  if (vfxStyle === 'ember_aura') {
+    vfxAuraActive = true;
+    vfxTrailHex = 0xf97316;
+    vfxAuraColorHex = 0xf97316;
+  } else if (vfxStyle === 'electric_sparks') {
+    vfxAuraActive = true;
+    vfxTrailHex = 0x38bdf8;
+    vfxAuraColorHex = 0x38bdf8;
+  } else if (vfxStyle === 'emerald_wind') {
+    vfxAuraActive = true;
+    vfxTrailHex = 0x34d399;
+    vfxAuraColorHex = 0x10b981;
+  } else if (vfxStyle === 'golden_championship') {
+    vfxAuraActive = true;
+    vfxTrailHex = 0xfacc15;
+    vfxAuraColorHex = 0xfacc15;
+  } else if (vfxStyle === 'phantom_crimson') {
+    vfxAuraActive = true;
+    vfxTrailHex = 0xe11d48;
+    vfxAuraColorHex = 0xc084fc;
+  }
+
   const eyeColor =
-    profile.style === 'taekwondo'
-      ? '#4b3621'
-      : profile.style === 'capoeira'
-        ? '#3f2e1d'
+    profile.style === 'taekwondo' || profile.style === 'cricketStriker'
+      ? '#3d2817'
+      : profile.style === 'capoeira' || profile.style === 'dambeBrawler'
+        ? '#2e1f14'
         : profile.style === 'kunoichi'
           ? '#9a3412'
           : '#1e293b';
@@ -347,9 +390,11 @@ export function buildFighterRig(
 
   const shoeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: p.shoes,
-      roughness: 0.42,
-      metalness: 0.14,
+      color: shoeColor,
+      roughness: shoesStyle === 'gold_greaves' ? 0.25 : 0.42,
+      metalness: shoesStyle === 'gold_greaves' || shoesStyle === 'cyber_boots' ? 0.65 : 0.14,
+      emissive: shoesStyle === 'cyber_boots' ? new THREE.Color(0x06b6d4) : new THREE.Color(0x000000),
+      emissiveIntensity: shoesStyle === 'cyber_boots' ? 0.55 : 0,
     }),
   );
 
@@ -374,7 +419,7 @@ export function buildFighterRig(
     trackGeo(new THREE.RingGeometry(0.62, 0.72, 40)),
     trackMat(
       new THREE.MeshBasicMaterial({
-        color: 0xe11d48,
+        color: vfxAuraColorHex,
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0,
@@ -387,17 +432,20 @@ export function buildFighterRig(
   rageGlowRing.position.y = 0.018;
   root.add(rageGlowRing);
 
-  const isHeavy = profile.style === 'lucha' || profile.style === 'muaythai';
   const bulk =
     profile.style === 'lucha'
       ? 1.14
-      : profile.style === 'muaythai'
-        ? 1.1
-        : profile.style === 'kunoichi'
-          ? 0.88
-          : profile.style === 'capoeira'
-            ? 0.95
-            : 1.01;
+      : profile.style === 'dambeBrawler'
+        ? 1.12
+        : profile.style === 'muaythai'
+          ? 1.1
+          : profile.style === 'kunoichi'
+            ? 0.88
+            : profile.style === 'capoeira' || profile.style === 'tangoPlaymaker'
+              ? 0.96
+              : profile.style === 'aerialStriker' || profile.style === 'cricketStriker'
+                ? 1.02
+                : 1.0;
 
   const hips = new THREE.Group();
   hips.position.set(0, 0.95, 0);
@@ -540,7 +588,7 @@ export function buildFighterRig(
     strap.scale.set(1.2, 1, 0.7);
     strap.castShadow = true;
     torso.add(strap);
-  } else if (profile.style === 'muaythai') {
+  } else if (profile.style === 'muaythai' || profile.style === 'dambeBrawler') {
     // Chest sash band
     const sash = new THREE.Mesh(
       trackGeo(new THREE.TorusGeometry(0.185 * bulk, 0.016, 10, 28)),
@@ -549,6 +597,28 @@ export function buildFighterRig(
     sash.rotation.set(Math.PI / 2.2, 0.45, 0);
     sash.position.set(0, 0.28, 0);
     torso.add(sash);
+  } else if (
+    profile.style === 'cricketStriker' ||
+    profile.style === 'paceBowler' ||
+    profile.style === 'aerialStriker' ||
+    profile.style === 'tangoPlaymaker' ||
+    profile.style === 'pharaohStriker'
+  ) {
+    // Athletic international striker collar + shoulder stripe trim
+    const collar = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.105 * bulk, 0.016, 10, 24)),
+      trimMat,
+    );
+    collar.rotation.x = Math.PI / 2 - 0.14;
+    collar.position.set(0, 0.485, 0.01);
+    torso.add(collar);
+
+    const chestStripe = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.32 * bulk, 0.042, 0.04)),
+      trimMat,
+    );
+    chestStripe.position.set(0, 0.34, 0.142 * bulk);
+    torso.add(chestStripe);
   }
 
   // Equipped Accessories on Torso
@@ -768,8 +838,40 @@ export function buildFighterRig(
       ribbon.position.set(0, 0.29, -0.1);
       ribbon.rotation.x = 0.55;
       head.add(ribbon);
-    } else if (profile.style === 'muaythai') {
+    } else if (profile.style === 'muaythai' || profile.style === 'dambeBrawler') {
       addHairCap();
+    } else if (profile.style === 'cricketStriker' || profile.style === 'aerialStriker') {
+      addHairCap();
+      // Sculpted athletic fade ridge
+      for (let i = -2; i <= 2; i++) {
+        const crest = new THREE.Mesh(
+          trackGeo(new THREE.CapsuleGeometry(0.022, 0.075, 6, 10)),
+          hairMat,
+        );
+        crest.position.set(i * 0.024, 0.315, 0.015);
+        crest.rotation.x = -0.35;
+        head.add(crest);
+      }
+    } else if (profile.style === 'paceBowler') {
+      addHairCap();
+      const band = new THREE.Mesh(
+        trackGeo(new THREE.TorusGeometry(0.118, 0.016, 10, 28)),
+        trimMat,
+      );
+      band.rotation.x = Math.PI / 2 - 0.12;
+      band.scale.set(0.95, 1.05, 1);
+      band.position.set(0, 0.245, -0.004);
+      head.add(band);
+    } else if (profile.style === 'tangoPlaymaker' || profile.style === 'pharaohStriker') {
+      addHairCap();
+      for (let i = -3; i <= 3; i++) {
+        const curl = new THREE.Mesh(
+          trackGeo(new THREE.SphereGeometry(0.028, 10, 8)),
+          hairMat,
+        );
+        curl.position.set(i * 0.026, 0.305 - Math.abs(i) * 0.006, 0.02 - Math.abs(i) * 0.012);
+        head.add(curl);
+      }
     } else if (profile.style === 'lucha') {
       const browPlate = new THREE.Mesh(
         trackGeo(new THREE.TorusGeometry(0.114, 0.015, 8, 24, Math.PI)),
@@ -843,7 +945,12 @@ export function buildFighterRig(
     torso.add(shoulder);
 
     const armMat =
-      profile.style === 'taekwondo' || outfitStyle === 'obsidian_stealth' || outfitStyle === 'cyber_cobalt'
+      profile.style === 'taekwondo' ||
+      profile.style === 'cricketStriker' ||
+      profile.style === 'aerialStriker' ||
+      profile.style === 'tangoPlaymaker' ||
+      outfitStyle === 'obsidian_stealth' ||
+      outfitStyle === 'cyber_cobalt'
         ? topMat
         : skinMat;
 
@@ -1074,6 +1181,9 @@ export function buildFighterRig(
     rightFootTrail: rightLeg.trail,
     rageGlowRing,
     contactShadow,
+    vfxAuraActive,
+    vfxTrailHex,
+    vfxAuraColorHex,
     materialsToFlash,
     baseEmissives,
     dispose: () => {
@@ -1101,6 +1211,8 @@ export type RigPoseState =
   | 'spinningKick'
   | 'lariat'
   | 'electricFist'
+  | 'counterParry'
+  | 'finisherBurst'
   | 'jumpKick'
   | 'throwStart'
   | 'thrown'
@@ -1349,6 +1461,36 @@ export function applyFighterPose(
     lHandIntensity = ext;
     trailColor = 0xf59e0b;
     snapSpeed = 32;
+  } else if (state === 'counterParry') {
+    const ext = Math.sin(progress * Math.PI);
+    hipsY = 0.89 + ext * 0.05;
+    hipsRy = -0.35 + ext * 0.85;
+    torsoRx = 0.14;
+    lShX = -1.25;
+    lShZ = -0.25;
+    lElX = -1.65;
+    rShX = -1.1 - ext * 0.85;
+    rShZ = -0.15;
+    rElX = -1.35 + ext * 1.25;
+    rHandIntensity = ext * 0.95;
+    lHandIntensity = 0.35;
+    trailColor = 0x38bdf8;
+    snapSpeed = 36;
+  } else if (state === 'finisherBurst') {
+    const p = Math.min(1, progress);
+    const wind = Math.sin(p * Math.PI);
+    hipsY = 0.95 + wind * 0.25;
+    hipsRy = p * Math.PI * 2.4;
+    torsoRx = -0.18 * wind;
+    rShX = -0.8 - wind * 2.15;
+    rShZ = -0.55 * wind;
+    rElX = -1.1 + wind * 0.95;
+    lShX = -1.2;
+    rHipX = -1.15 * wind;
+    rHandIntensity = Math.max(0.5, wind);
+    rFootIntensity = Math.max(0.5, wind);
+    trailColor = 0xfacc15;
+    snapSpeed = 38;
   } else if (state === 'jumpKick') {
     hipsY = 1.02;
     hipsRy = -0.44;
@@ -1511,16 +1653,23 @@ export function applyFighterPose(
   rig.rightHip.rotation.z = damp(rig.rightHip.rotation.z, rHipZ, snapSpeed);
   rig.rightKnee.rotation.x = damp(rig.rightKnee.rotation.x, rKneeX, snapSpeed);
 
+  const finalTrailColor = trailColor ?? rig.vfxTrailHex;
   const spin = progress * Math.PI * 2.5;
-  setTrail(rig.leftHandTrail, lHandIntensity > 0, lHandIntensity, spin, trailColor);
-  setTrail(rig.rightHandTrail, rHandIntensity > 0, rHandIntensity, -spin, trailColor);
-  setTrail(rig.leftFootTrail, lFootIntensity > 0, lFootIntensity, spin, trailColor);
-  setTrail(rig.rightFootTrail, rFootIntensity > 0, rFootIntensity, -spin, trailColor);
+  setTrail(rig.leftHandTrail, lHandIntensity > 0, lHandIntensity, spin, finalTrailColor);
+  setTrail(rig.rightHandTrail, rHandIntensity > 0, rHandIntensity, -spin, finalTrailColor);
+  setTrail(rig.leftFootTrail, lFootIntensity > 0, lFootIntensity, spin, finalTrailColor);
+  setTrail(rig.rightFootTrail, rFootIntensity > 0, rFootIntensity, -spin, finalTrailColor);
 
   const rageMat = rig.rageGlowRing.material as THREE.MeshBasicMaterial;
   if (rageReady) {
-    rageMat.opacity = 0.42 + Math.sin(t * 7) * 0.16;
+    rageMat.color.setHex(0xe11d48);
+    rageMat.opacity = 0.45 + Math.sin(t * 7) * 0.18;
     const s = 1 + Math.sin(t * 5) * 0.06;
+    rig.rageGlowRing.scale.set(s, s, 1);
+  } else if (rig.vfxAuraActive) {
+    rageMat.color.setHex(rig.vfxAuraColorHex);
+    rageMat.opacity = 0.28 + Math.sin(t * 4.5) * 0.1;
+    const s = 0.94 + Math.sin(t * 3.5) * 0.05;
     rig.rageGlowRing.scale.set(s, s, 1);
   } else {
     rageMat.opacity = 0;

@@ -69,6 +69,7 @@ export function buildArena(
 
   const outerColors: Record<StageConfig['id'], number> = {
     temple: 0x0e1320,
+    cricketground: 0x0a2e1a,
     rooftop: 0x0b0c14,
     arena: 0x090c18,
     desert: 0x5c3419,
@@ -76,6 +77,7 @@ export function buildArena(
     industrial: 0x15110e,
     neoncity: 0x080614,
     dojo: 0x160f0b,
+    stadium: 0x092417,
   };
 
   const outerGround = new THREE.Mesh(
@@ -97,7 +99,14 @@ export function buildArena(
     trackGeo(new THREE.CylinderGeometry(9.6, 10.4, 0.4, 64)),
     trackMat(
       new THREE.MeshStandardMaterial({
-        color: stage.id === 'desert' ? 0x7c4421 : stage.id === 'dojo' ? 0x3b2314 : 0x1b1e29,
+        color:
+          stage.id === 'desert'
+            ? 0x7c4421
+            : stage.id === 'dojo'
+              ? 0x3b2314
+              : stage.id === 'cricketground' || stage.id === 'stadium'
+                ? 0x113621
+                : 0x1b1e29,
         roughness: 0.58,
         metalness: stage.id === 'rooftop' || stage.id === 'industrial' || stage.id === 'neoncity' ? 0.58 : 0.14,
       }),
@@ -470,6 +479,85 @@ export function buildArena(
     forgePt.position.set(0, 3.2, -7);
     group.add(forgePt);
     flickerLights.push(forgePt);
+  } else if (stage.id === 'cricketground' || stage.id === 'stadium') {
+    const isCricket = stage.id === 'cricketground';
+    const standMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: isCricket ? 0x1e3a8a : 0x14532d,
+        roughness: 0.65,
+        metalness: 0.22,
+      }),
+    );
+    const towerMat = trackMat(
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.72 }),
+    );
+    const floodMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: isCricket ? 0x93c5fd : 0xfde047,
+        emissiveIntensity: 2.2,
+      }),
+    );
+
+    // Tiered stadium bowl behind arena
+    for (let r = 0; r < 3; r++) {
+      const tier = new THREE.Mesh(
+        trackGeo(
+          new THREE.CylinderGeometry(
+            14.5 + r * 3.6,
+            14 + r * 3.6,
+            2.2,
+            48,
+            1,
+            true,
+            Math.PI * 0.1,
+            Math.PI * 0.8,
+          ),
+        ),
+        standMat,
+      );
+      tier.position.set(0, 1.2 + r * 2.1, 0);
+      tier.rotation.y = Math.PI;
+      group.add(tier);
+    }
+
+    // Floodlight towers
+    [-10.5, 10.5].forEach((tx) => {
+      const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.34, 11.5, 14)), towerMat);
+      mast.position.set(tx, 5.75, -10.5);
+      group.add(mast);
+
+      const bank = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 1.2, 0.35)), floodMat);
+      bank.position.set(tx, 11.2, -10.1);
+      bank.rotation.x = 0.45;
+      group.add(bank);
+
+      const pt = new THREE.PointLight(isCricket ? 0x93c5fd : 0xfef08a, 4.6, 26, 1.2);
+      pt.position.set(tx, 9.5, -8.5);
+      group.add(pt);
+      flickerLights.push(pt);
+    });
+
+    if (!isCricket) {
+      // Lisbon Champions Golden Archway
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-8.5, 0, -9.2),
+        new THREE.Vector3(-6.2, 6.2, -9.2),
+        new THREE.Vector3(0, 7.6, -9.2),
+        new THREE.Vector3(6.2, 6.2, -9.2),
+        new THREE.Vector3(8.5, 0, -9.2),
+      ]);
+      const goldMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xd97706,
+          emissiveIntensity: 1.1,
+          metalness: 0.85,
+          roughness: 0.25,
+        }),
+      );
+      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.2, 12, false)), goldMat));
+    }
   } else {
     // Imperial Timber Dojo — Shoji screens + Hanging Scroll + Warm Braziers
     const timberMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.58 }));
@@ -509,6 +597,7 @@ export function buildArena(
   const petalGeo = trackGeo(isRain ? new THREE.PlaneGeometry(0.03, 0.34) : new THREE.PlaneGeometry(0.14, 0.085));
   const particleColors: Record<StageConfig['id'], number> = {
     temple: 0xfda4af,
+    cricketground: 0x93c5fd,
     rooftop: 0xfb923c,
     arena: 0x7dd3fc,
     desert: 0xfdba74,
@@ -516,6 +605,7 @@ export function buildArena(
     industrial: 0xf97316,
     neoncity: 0x22d3ee,
     dojo: 0xfde68a,
+    stadium: 0xfacc15,
   };
   const petalMat = trackMat(
     new THREE.MeshBasicMaterial({

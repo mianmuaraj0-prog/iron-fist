@@ -1,4 +1,13 @@
-export type CosmeticSlot = 'outfit' | 'gloves' | 'mask' | 'hairstyle' | 'accessory';
+import type { StageId } from './fighters';
+
+export type CosmeticSlot =
+  | 'outfit'
+  | 'gloves'
+  | 'shoes'
+  | 'mask'
+  | 'hairstyle'
+  | 'accessory'
+  | 'vfx';
 
 export type CosmeticOutfitStyle =
   | 'default'
@@ -13,6 +22,13 @@ export type CosmeticGlovesStyle =
   | 'titanium_gauntlets'
   | 'gold_pro'
   | 'neon_cyber';
+
+export type CosmeticShoesStyle =
+  | 'default'
+  | 'striker_cleats'
+  | 'crimson_runners'
+  | 'gold_greaves'
+  | 'cyber_boots';
 
 export type CosmeticMaskStyle =
   | 'none'
@@ -35,6 +51,14 @@ export type CosmeticAccessoryStyle =
   | 'champion_belt'
   | 'cyber_halo';
 
+export type CosmeticVfxStyle =
+  | 'none'
+  | 'ember_aura'
+  | 'electric_sparks'
+  | 'emerald_wind'
+  | 'golden_championship'
+  | 'phantom_crimson';
+
 export interface CosmeticItem {
   id: string;
   slot: CosmeticSlot;
@@ -42,13 +66,16 @@ export interface CosmeticItem {
   description: string;
   costGold: number;
   costPoints: number;
+  costGems: number;
   requiredLevel: number;
   styleKey:
     | CosmeticOutfitStyle
     | CosmeticGlovesStyle
+    | CosmeticShoesStyle
     | CosmeticMaskStyle
     | CosmeticHairStyle
-    | CosmeticAccessoryStyle;
+    | CosmeticAccessoryStyle
+    | CosmeticVfxStyle;
   swatchHex: string;
   accentHex?: string;
 }
@@ -64,6 +91,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Standard tournament martial arts uniform.',
     costGold: 0,
     costPoints: 0,
+    costGems: 0,
     requiredLevel: 1,
     styleKey: 'default',
     swatchHex: '#334155',
@@ -75,6 +103,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Deep blood-red tournament weave with gilded trim.',
     costGold: 180,
     costPoints: 250,
+    costGems: 6,
     requiredLevel: 1,
     styleKey: 'crimson_dragon',
     swatchHex: '#991b1b',
@@ -87,6 +116,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Matte tactical darkweave for midnight combat.',
     costGold: 240,
     costPoints: 350,
+    costGems: 8,
     requiredLevel: 2,
     styleKey: 'obsidian_stealth',
     swatchHex: '#111827',
@@ -99,6 +129,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Neon-lined electric blue high-tech combat gear.',
     costGold: 320,
     costPoints: 480,
+    costGems: 10,
     requiredLevel: 3,
     styleKey: 'cyber_cobalt',
     swatchHex: '#1d4ed8',
@@ -111,6 +142,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Prestigious royal gold and ivory championship wear.',
     costGold: 480,
     costPoints: 700,
+    costGems: 15,
     requiredLevel: 4,
     styleKey: 'gold_champion',
     swatchHex: '#b45309',
@@ -125,6 +157,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Fighter default tournament fighting gloves.',
     costGold: 0,
     costPoints: 0,
+    costGems: 0,
     requiredLevel: 1,
     styleKey: 'default',
     swatchHex: '#475569',
@@ -136,6 +169,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Ember-orange padded knuckles for fierce impact.',
     costGold: 120,
     costPoints: 180,
+    costGems: 4,
     requiredLevel: 1,
     styleKey: 'flame_wraps',
     swatchHex: '#ea580c',
@@ -148,6 +182,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Brushed alloy plated striking forearms & knuckles.',
     costGold: 220,
     costPoints: 300,
+    costGems: 7,
     requiredLevel: 2,
     styleKey: 'titanium_gauntlets',
     swatchHex: '#94a3b8',
@@ -160,6 +195,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Luminous cyan armored strike gloves.',
     costGold: 280,
     costPoints: 420,
+    costGems: 9,
     requiredLevel: 3,
     styleKey: 'neon_cyber',
     swatchHex: '#0f172a',
@@ -172,9 +208,76 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Gilded championship fight gloves.',
     costGold: 360,
     costPoints: 520,
+    costGems: 12,
     requiredLevel: 4,
     styleKey: 'gold_pro',
     swatchHex: '#ca8a04',
+    accentHex: '#fef08a',
+  },
+
+  // SHOES / BOOTS
+  {
+    id: 'shoes_default',
+    slot: 'shoes',
+    name: 'Signature Footwear',
+    description: 'Standard fighter grip boots and wraps.',
+    costGold: 0,
+    costPoints: 0,
+    costGems: 0,
+    requiredLevel: 1,
+    styleKey: 'default',
+    swatchHex: '#1f2937',
+  },
+  {
+    id: 'shoes_striker_cleats',
+    slot: 'shoes',
+    name: 'Apex Striker Boots',
+    description: 'Emerald & electric-volt high-traction striker footwear.',
+    costGold: 140,
+    costPoints: 200,
+    costGems: 5,
+    requiredLevel: 1,
+    styleKey: 'striker_cleats',
+    swatchHex: '#16a34a',
+    accentHex: '#bef264',
+  },
+  {
+    id: 'shoes_crimson_runners',
+    slot: 'shoes',
+    name: 'Crimson Pace Kicks',
+    description: 'Featherweight scarlet speed boots built for quick footwork.',
+    costGold: 200,
+    costPoints: 280,
+    costGems: 7,
+    requiredLevel: 2,
+    styleKey: 'crimson_runners',
+    swatchHex: '#dc2626',
+    accentHex: '#ffffff',
+  },
+  {
+    id: 'shoes_cyber_boots',
+    slot: 'shoes',
+    name: 'Neon Cyber Greaves',
+    description: 'Luminous cyan-trimmed futuristic ring boots.',
+    costGold: 280,
+    costPoints: 400,
+    costGems: 9,
+    requiredLevel: 3,
+    styleKey: 'cyber_boots',
+    swatchHex: '#0e7490',
+    accentHex: '#22d3ee',
+  },
+  {
+    id: 'shoes_gold_greaves',
+    slot: 'shoes',
+    name: 'Golden Boot Greaves',
+    description: '24K championship trophy boots worn by global strikers.',
+    costGold: 380,
+    costPoints: 540,
+    costGems: 12,
+    requiredLevel: 4,
+    styleKey: 'gold_greaves',
+    swatchHex: '#d97706',
     accentHex: '#fef08a',
   },
 
@@ -186,6 +289,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Show full facial expression and detail.',
     costGold: 0,
     costPoints: 0,
+    costGems: 0,
     requiredLevel: 1,
     styleKey: 'none',
     swatchHex: '#334155',
@@ -197,6 +301,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Fitted tactical lower-face combat wrap.',
     costGold: 140,
     costPoints: 200,
+    costGems: 5,
     requiredLevel: 1,
     styleKey: 'shinobi_wrap',
     swatchHex: '#18181b',
@@ -209,6 +314,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Glowing cyan optical combat visor.',
     costGold: 220,
     costPoints: 320,
+    costGems: 7,
     requiredLevel: 2,
     styleKey: 'cyber_visor',
     swatchHex: '#0284c7',
@@ -221,6 +327,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Sculpted demon samurai lower-jaw armor mask.',
     costGold: 320,
     costPoints: 450,
+    costGems: 10,
     requiredLevel: 3,
     styleKey: 'oni_half',
     swatchHex: '#991b1b',
@@ -233,6 +340,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Royal gold tournament brow & jaw guard.',
     costGold: 390,
     costPoints: 560,
+    costGems: 12,
     requiredLevel: 4,
     styleKey: 'golden_jaguar',
     swatchHex: '#d97706',
@@ -247,6 +355,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Fighter natural hairstyle.',
     costGold: 0,
     costPoints: 0,
+    costGems: 0,
     requiredLevel: 1,
     styleKey: 'default',
     swatchHex: '#27272a',
@@ -258,6 +367,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Sculpted high-contrast tournament crest.',
     costGold: 130,
     costPoints: 190,
+    costGems: 4,
     requiredLevel: 1,
     styleKey: 'razor_mohawk',
     swatchHex: '#dc2626',
@@ -269,6 +379,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Classic tied warrior topknot.',
     costGold: 190,
     costPoints: 280,
+    costGems: 6,
     requiredLevel: 2,
     styleKey: 'samurai_topknot',
     swatchHex: '#18181b',
@@ -280,6 +391,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Swept back combat ponytail with crimson tie.',
     costGold: 220,
     costPoints: 320,
+    costGems: 7,
     requiredLevel: 2,
     styleKey: 'crimson_ponytail',
     swatchHex: '#450a0a',
@@ -292,6 +404,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Platinum-silver master hair aura.',
     costGold: 340,
     costPoints: 500,
+    costGems: 11,
     requiredLevel: 4,
     styleKey: 'silver_master',
     swatchHex: '#e2e8f0',
@@ -305,6 +418,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Clean unencumbered silhouette.',
     costGold: 0,
     costPoints: 0,
+    costGems: 0,
     requiredLevel: 1,
     styleKey: 'none',
     swatchHex: '#334155',
@@ -316,6 +430,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Trailing crimson martial arts neck sash.',
     costGold: 160,
     costPoints: 220,
+    costGems: 5,
     requiredLevel: 1,
     styleKey: 'crimson_scarf',
     swatchHex: '#dc2626',
@@ -327,6 +442,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Heavy gold & obsidian tournament title belt.',
     costGold: 260,
     costPoints: 380,
+    costGems: 8,
     requiredLevel: 2,
     styleKey: 'champion_belt',
     swatchHex: '#f59e0b',
@@ -338,6 +454,7 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
     description: 'Lacquered scabbard strapped across the back.',
     costGold: 350,
     costPoints: 500,
+    costGems: 11,
     requiredLevel: 3,
     styleKey: 'katana_scabbard',
     swatchHex: '#1e293b',
@@ -346,14 +463,94 @@ export const COSMETIC_ITEMS: CosmeticItem[] = [
   {
     id: 'acc_cyber_halo',
     slot: 'accessory',
-    name: 'Tekken God Ring',
+    name: 'Iron Fist God Ring',
     description: 'Floating golden-cyan holographic energy ring.',
     costGold: 490,
     costPoints: 720,
+    costGems: 16,
     requiredLevel: 5,
     styleKey: 'cyber_halo',
     swatchHex: '#22d3ee',
     accentHex: '#f59e0b',
+  },
+
+  // VISUAL EFFECTS (VFX AURAS & HIT TRAILS)
+  {
+    id: 'vfx_default',
+    slot: 'vfx',
+    name: 'Standard Impact',
+    description: 'Classic fighter attack trails and hit sparks.',
+    costGold: 0,
+    costPoints: 0,
+    costGems: 0,
+    requiredLevel: 1,
+    styleKey: 'none',
+    swatchHex: '#475569',
+  },
+  {
+    id: 'vfx_ember_aura',
+    slot: 'vfx',
+    name: 'Inferno Ember Aura',
+    description: 'Blazing orange floor aura & fiery crimson attack trails.',
+    costGold: 220,
+    costPoints: 320,
+    costGems: 7,
+    requiredLevel: 1,
+    styleKey: 'ember_aura',
+    swatchHex: '#ea580c',
+    accentHex: '#fde047',
+  },
+  {
+    id: 'vfx_electric_sparks',
+    slot: 'vfx',
+    name: 'Voltaic Lightning FX',
+    description: 'High-voltage cyan shock ring & electric blue strike arcs.',
+    costGold: 280,
+    costPoints: 400,
+    costGems: 9,
+    requiredLevel: 2,
+    styleKey: 'electric_sparks',
+    swatchHex: '#0284c7',
+    accentHex: '#38bdf8',
+  },
+  {
+    id: 'vfx_emerald_wind',
+    slot: 'vfx',
+    name: 'Emerald Cyclone FX',
+    description: 'Jade wind floor halo & verdant strike trails.',
+    costGold: 300,
+    costPoints: 440,
+    costGems: 10,
+    requiredLevel: 2,
+    styleKey: 'emerald_wind',
+    swatchHex: '#10b981',
+    accentHex: '#a7f3d0',
+  },
+  {
+    id: 'vfx_golden_championship',
+    slot: 'vfx',
+    name: '24K Sovereign Halo',
+    description: 'Prestigious radiant gold champion ring & gilded trails.',
+    costGold: 460,
+    costPoints: 650,
+    costGems: 14,
+    requiredLevel: 3,
+    styleKey: 'golden_championship',
+    swatchHex: '#f59e0b',
+    accentHex: '#fef08a',
+  },
+  {
+    id: 'vfx_phantom_crimson',
+    slot: 'vfx',
+    name: 'Phantom Eclipse FX',
+    description: 'Violet-crimson energy vortex beneath your fighter.',
+    costGold: 520,
+    costPoints: 760,
+    costGems: 18,
+    requiredLevel: 4,
+    styleKey: 'phantom_crimson',
+    swatchHex: '#be123c',
+    accentHex: '#c084fc',
   },
 ];
 
@@ -361,40 +558,81 @@ export const DEFAULT_UNLOCKED_COSMETICS = COSMETIC_ITEMS.filter((c) => c.costGol
   (c) => c.id,
 );
 
-export const DEFAULT_UNLOCKED_FIGHTERS = ['renji', 'taehyun', 'mateus'];
+export const DEFAULT_UNLOCKED_FIGHTERS = [
+  'renji',
+  'taehyun',
+  'mateus',
+  'arjun',
+  'tiago',
+];
+
+export const DEFAULT_UNLOCKED_STAGES: StageId[] = [
+  'temple',
+  'cricketground',
+  'arena',
+  'forest',
+];
+
+export const DEFAULT_UNLOCKED_TOURNAMENTS = ['world_open'];
 
 export interface FighterUnlockInfo {
   costGold: number;
   costPoints: number;
+  costGems: number;
   requiredLevel: number;
 }
 
 export const FIGHTER_UNLOCK_INFO: Record<string, FighterUnlockInfo> = {
-  renji: { costGold: 0, costPoints: 0, requiredLevel: 1 },
-  taehyun: { costGold: 0, costPoints: 0, requiredLevel: 1 },
-  mateus: { costGold: 0, costPoints: 0, requiredLevel: 1 },
-  eltigre: { costGold: 250, costPoints: 350, requiredLevel: 1 },
-  akane: { costGold: 420, costPoints: 600, requiredLevel: 2 },
-  kane: { costGold: 600, costPoints: 850, requiredLevel: 3 },
+  renji: { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 },
+  taehyun: { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 },
+  mateus: { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 },
+  arjun: { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 },
+  tiago: { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 },
+  zayn: { costGold: 220, costPoints: 300, costGems: 7, requiredLevel: 1 },
+  santiago: { costGold: 280, costPoints: 380, costGems: 9, requiredLevel: 1 },
+  tariq: { costGold: 320, costPoints: 440, costGems: 10, requiredLevel: 2 },
+  eltigre: { costGold: 350, costPoints: 480, costGems: 11, requiredLevel: 2 },
+  kwame: { costGold: 420, costPoints: 580, costGems: 13, requiredLevel: 2 },
+  akane: { costGold: 480, costPoints: 650, costGems: 15, requiredLevel: 3 },
+  kane: { costGold: 560, costPoints: 780, costGems: 18, requiredLevel: 3 },
+};
+
+export interface StageUnlockInfo {
+  costGold: number;
+  costGems: number;
+}
+
+export const STAGE_UNLOCK_INFO: Record<StageId, StageUnlockInfo> = {
+  temple: { costGold: 0, costGems: 0 },
+  cricketground: { costGold: 0, costGems: 0 },
+  arena: { costGold: 0, costGems: 0 },
+  forest: { costGold: 0, costGems: 0 },
+  rooftop: { costGold: 160, costGems: 5 },
+  desert: { costGold: 200, costGems: 6 },
+  industrial: { costGold: 240, costGems: 7 },
+  neoncity: { costGold: 300, costGems: 9 },
+  dojo: { costGold: 260, costGems: 8 },
+  stadium: { costGold: 340, costGems: 10 },
 };
 
 export interface DailyRewardStep {
   day: number;
   label: string;
   gold: number;
+  gems: number;
   points: number;
   xp: number;
   rageCharges: number;
 }
 
 export const DAILY_REWARDS: DailyRewardStep[] = [
-  { day: 1, label: 'Day 1 Kickoff', gold: 100, points: 100, xp: 60, rageCharges: 0 },
-  { day: 2, label: 'Day 2 Sparring', gold: 140, points: 150, xp: 80, rageCharges: 1 },
-  { day: 3, label: 'Day 3 Challenger', gold: 180, points: 200, xp: 100, rageCharges: 1 },
-  { day: 4, label: 'Day 4 Warrior', gold: 230, points: 260, xp: 120, rageCharges: 1 },
-  { day: 5, label: 'Day 5 Master', gold: 280, points: 320, xp: 150, rageCharges: 2 },
-  { day: 6, label: 'Day 6 Legend', gold: 340, points: 400, xp: 180, rageCharges: 2 },
-  { day: 7, label: 'Day 7 Iron King', gold: 500, points: 600, xp: 260, rageCharges: 3 },
+  { day: 1, label: 'Day 1 Kickoff', gold: 120, gems: 2, points: 100, xp: 60, rageCharges: 0 },
+  { day: 2, label: 'Day 2 Sparring', gold: 160, gems: 3, points: 150, xp: 80, rageCharges: 1 },
+  { day: 3, label: 'Day 3 Challenger', gold: 200, gems: 4, points: 200, xp: 100, rageCharges: 1 },
+  { day: 4, label: 'Day 4 Warrior', gold: 250, gems: 5, points: 260, xp: 120, rageCharges: 1 },
+  { day: 5, label: 'Day 5 Master', gold: 300, gems: 6, points: 320, xp: 150, rageCharges: 2 },
+  { day: 6, label: 'Day 6 Legend', gold: 380, gems: 8, points: 400, xp: 180, rageCharges: 2 },
+  { day: 7, label: 'Day 7 Iron King', gold: 550, gems: 15, points: 600, xp: 260, rageCharges: 3 },
 ];
 
 export interface AchievementDef {
@@ -402,6 +640,7 @@ export interface AchievementDef {
   title: string;
   description: string;
   rewardGold: number;
+  rewardGems: number;
   rewardPoints: number;
   rewardXp: number;
   target: number;
@@ -421,7 +660,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_first_win',
     title: 'First Blood',
     description: 'Win your first tournament or arcade bout.',
-    rewardGold: 100,
+    rewardGold: 120,
+    rewardGems: 3,
     rewardPoints: 120,
     rewardXp: 80,
     target: 1,
@@ -431,7 +671,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_combo_5',
     title: 'Flowing Combo',
     description: 'Land a 5-hit combo or higher in combat.',
-    rewardGold: 140,
+    rewardGold: 160,
+    rewardGems: 4,
     rewardPoints: 180,
     rewardXp: 100,
     target: 5,
@@ -441,7 +682,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_combo_8',
     title: 'Air Juggle Master',
     description: 'Unleash an 8-hit combo string.',
-    rewardGold: 260,
+    rewardGold: 280,
+    rewardGems: 6,
     rewardPoints: 320,
     rewardXp: 160,
     target: 8,
@@ -451,7 +693,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_throws_5',
     title: 'Iron Grappler',
     description: 'Execute 5 close-range throws in matches.',
-    rewardGold: 150,
+    rewardGold: 160,
+    rewardGems: 4,
     rewardPoints: 200,
     rewardXp: 110,
     target: 5,
@@ -461,37 +704,41 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_collector_10',
     title: 'Arena Treasure Hunter',
     description: 'Pick up 10 stage tokens or bonus orbs during fights.',
-    rewardGold: 160,
+    rewardGold: 180,
+    rewardGems: 4,
     rewardPoints: 220,
     rewardXp: 120,
     target: 10,
     metric: 'collectiblesPickedUp',
   },
   {
-    id: 'ach_stages_4',
+    id: 'ach_stages_5',
     title: 'World Challenger',
-    description: 'Win matches across 4 different 3D stages.',
-    rewardGold: 220,
-    rewardPoints: 280,
-    rewardXp: 150,
-    target: 4,
+    description: 'Win matches across 5 different world arenas.',
+    rewardGold: 260,
+    rewardGems: 7,
+    rewardPoints: 300,
+    rewardXp: 160,
+    target: 5,
     metric: 'stagesWonCount',
   },
   {
-    id: 'ach_stages_8',
+    id: 'ach_stages_10',
     title: 'Global Conqueror',
-    description: 'Claim victory on all 8 tournament stages.',
-    rewardGold: 450,
-    rewardPoints: 600,
-    rewardXp: 280,
-    target: 8,
+    description: 'Claim victory across all 10 world stages.',
+    rewardGold: 550,
+    rewardGems: 16,
+    rewardPoints: 700,
+    rewardXp: 320,
+    target: 10,
     metric: 'stagesWonCount',
   },
   {
     id: 'ach_tournament_1',
     title: 'King of Iron Fist',
-    description: 'Complete and win a full 4-stage Tournament Ladder.',
-    rewardGold: 400,
+    description: 'Complete and win a full Tournament Ladder.',
+    rewardGold: 420,
+    rewardGems: 12,
     rewardPoints: 500,
     rewardXp: 250,
     target: 1,
@@ -501,7 +748,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_level_3',
     title: 'Rising Contender',
     description: 'Reach Player Level 3 via matches and XP orbs.',
-    rewardGold: 180,
+    rewardGold: 200,
+    rewardGems: 5,
     rewardPoints: 220,
     rewardXp: 100,
     target: 3,
@@ -511,10 +759,134 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: 'ach_armory_6',
     title: 'Championship Armory',
     description: 'Unlock 6 or more cosmetic gear pieces in the Store.',
-    rewardGold: 240,
+    rewardGold: 260,
+    rewardGems: 8,
     rewardPoints: 300,
     rewardXp: 140,
     target: 6,
     metric: 'cosmeticsOwned',
+  },
+];
+
+export interface LuckyWheelSlice {
+  id: string;
+  label: string;
+  shortLabel: string;
+  color: string;
+  gold: number;
+  gems: number;
+  points: number;
+  xp: number;
+  rageCharges: number;
+  tickets: number;
+  weight: number;
+}
+
+export const LUCKY_WHEEL_SLICES: LuckyWheelSlice[] = [
+  { id: 'wheel_gold_150', label: '+150 Arena Gold', shortLabel: '150 GOLD', color: '#d97706', gold: 150, gems: 0, points: 50, xp: 0, rageCharges: 0, tickets: 0, weight: 22 },
+  { id: 'wheel_gems_5', label: '+5 Premium Gems', shortLabel: '5 GEMS', color: '#0284c7', gold: 0, gems: 5, points: 0, xp: 40, rageCharges: 0, tickets: 0, weight: 16 },
+  { id: 'wheel_xp_180', label: '+180 Mastery XP & 120 Pts', shortLabel: '180 XP', color: '#7c3aed', gold: 40, gems: 0, points: 120, xp: 180, rageCharges: 0, tickets: 0, weight: 18 },
+  { id: 'wheel_rage_2', label: '+2 Rage Charges & 100 Gold', shortLabel: '2 RAGE', color: '#dc2626', gold: 100, gems: 0, points: 0, xp: 0, rageCharges: 2, tickets: 0, weight: 14 },
+  { id: 'wheel_jackpot_gold', label: 'JACKPOT! +500 Gold & +5 Gems', shortLabel: '500 GOLD', color: '#eab308', gold: 500, gems: 5, points: 200, xp: 100, rageCharges: 0, tickets: 0, weight: 7 },
+  { id: 'wheel_gems_15', label: 'RARE VAULT! +15 Gems', shortLabel: '15 GEMS', color: '#06b6d4', gold: 50, gems: 15, points: 100, xp: 0, rageCharges: 0, tickets: 0, weight: 6 },
+  { id: 'wheel_tickets_2', label: '+2 Spin Tickets & +80 Gold', shortLabel: '2 SPINS', color: '#059669', gold: 80, gems: 0, points: 60, xp: 0, rageCharges: 0, tickets: 2, weight: 10 },
+  { id: 'wheel_pts_350', label: '+350 Rank Pts & +120 Gold', shortLabel: '350 PTS', color: '#e11d48', gold: 120, gems: 2, points: 350, xp: 60, rageCharges: 0, tickets: 0, weight: 7 },
+];
+
+export interface MissionDef {
+  id: string;
+  title: string;
+  description: string;
+  metric: 'matchesToday' | 'winsToday' | 'countersLanded' | 'finishersLanded';
+  target: number;
+  rewardGold: number;
+  rewardGems: number;
+  rewardXp: number;
+}
+
+export const DAILY_MISSIONS: MissionDef[] = [
+  {
+    id: 'mis_spar_3',
+    title: 'Arena Warmup',
+    description: 'Complete 3 Arcade or Tournament bouts.',
+    metric: 'matchesToday',
+    target: 3,
+    rewardGold: 140,
+    rewardGems: 3,
+    rewardXp: 90,
+  },
+  {
+    id: 'mis_win_2',
+    title: 'World Striker Streak',
+    description: 'Win 2 matches across any world arena.',
+    metric: 'winsToday',
+    target: 2,
+    rewardGold: 190,
+    rewardGems: 5,
+    rewardXp: 130,
+  },
+  {
+    id: 'mis_counter_3',
+    title: 'Tactical Reflexes',
+    description: 'Land 3 Parry Counter Strikes (R) in matches.',
+    metric: 'countersLanded',
+    target: 3,
+    rewardGold: 160,
+    rewardGems: 4,
+    rewardXp: 110,
+  },
+  {
+    id: 'mis_finisher_2',
+    title: 'Showstopper Finish',
+    description: 'Execute 2 Championship Rage Finishers (H).',
+    metric: 'finishersLanded',
+    target: 2,
+    rewardGold: 220,
+    rewardGems: 6,
+    rewardXp: 150,
+  },
+];
+
+export interface SpecialEventTier {
+  id: string;
+  title: string;
+  winsRequired: number;
+  rewardGold: number;
+  rewardGems: number;
+  rewardTickets: number;
+  rewardPoints: number;
+}
+
+export const SPECIAL_EVENT_TITLE = 'GLOBAL CUP CROSSOVER FESTIVAL';
+export const SPECIAL_EVENT_SUBTITLE =
+  'Win matches with Cricket & Football-inspired World Strikers to claim limited festival rewards!';
+
+export const SPECIAL_EVENT_TIERS: SpecialEventTier[] = [
+  {
+    id: 'evt_tier_1',
+    title: 'Opening Whistle',
+    winsRequired: 2,
+    rewardGold: 200,
+    rewardGems: 5,
+    rewardTickets: 1,
+    rewardPoints: 200,
+  },
+  {
+    id: 'evt_tier_2',
+    title: 'Century Knockout',
+    winsRequired: 5,
+    rewardGold: 360,
+    rewardGems: 10,
+    rewardTickets: 2,
+    rewardPoints: 400,
+  },
+  {
+    id: 'evt_tier_3',
+    title: 'Golden Boot Finalist',
+    winsRequired: 10,
+    rewardGold: 600,
+    rewardGems: 20,
+    rewardTickets: 3,
+    rewardPoints: 750,
   },
 ];

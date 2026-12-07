@@ -26,10 +26,12 @@ interface FighterHUDProps {
   showTouchControls: boolean;
   showFps: boolean;
   earnedCoinsThisMatch: number;
+  earnedGemsThisMatch: number;
   earnedPointsThisMatch: number;
   earnedXpThisMatch: number;
   levelsGainedThisMatch: number;
-  tournamentStep: number; // 0..3 when playMode === 'tournament'
+  tournamentStep: number;
+  tournamentTotalSteps: number;
   doubleRewardClaimed: boolean;
   onTogglePad: () => void;
   onToggleMute: () => void;
@@ -44,7 +46,18 @@ interface FighterHUDProps {
   onTouchMoveState: (state: TouchMoveState) => void;
   onTouchSidestep: (dir: -1 | 1) => void;
   onTouchAction: (
-    action: 'lp' | 'rp' | 'lk' | 'rk' | 'special' | 'launcher' | 'sweep' | 'jump' | 'throw',
+    action:
+      | 'lp'
+      | 'rp'
+      | 'lk'
+      | 'rk'
+      | 'special'
+      | 'launcher'
+      | 'sweep'
+      | 'jump'
+      | 'throw'
+      | 'counter'
+      | 'finisher',
   ) => void;
 }
 
@@ -84,10 +97,12 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
   showTouchControls,
   showFps,
   earnedCoinsThisMatch,
+  earnedGemsThisMatch,
   earnedPointsThisMatch,
   earnedXpThisMatch,
   levelsGainedThisMatch,
   tournamentStep,
+  tournamentTotalSteps,
   doubleRewardClaimed,
   onTogglePad,
   onToggleMute,
@@ -109,7 +124,10 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
   const p2TrailPct = Math.max(0, Math.min(100, (hud.p2.trailHp / hud.p2.maxHp) * 100));
 
   const winner = hud.winnerSide === 1 ? hud.p1 : hud.winnerSide === 2 ? hud.p2 : null;
-  const p1WonTournamentBout = hud.playMode === 'tournament' && hud.winnerSide === 1 && tournamentStep < 3;
+  const p1WonTournamentBout =
+    hud.playMode === 'tournament' &&
+    hud.winnerSide === 1 &&
+    tournamentStep < tournamentTotalSteps - 1;
 
   return (
     <div className="absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-5 pointer-events-none">
@@ -237,7 +255,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
                 {hud.playMode === 'practice'
                   ? 'PRACTICE'
                   : hud.playMode === 'tournament'
-                    ? `STAGE ${tournamentStep + 1}/4 · RD ${hud.roundNumber}`
+                    ? `STAGE ${tournamentStep + 1}/${tournamentTotalSteps} · RD ${hud.roundNumber}`
                     : `RD ${hud.roundNumber}`}
               </span>
               {showTouchControls && !hud.paused && !hud.isMatchOver && (
@@ -374,7 +392,9 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
           <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-[0.22em] text-amber-400 mb-1">
             <Trophy className="w-4 h-4" />
             <span>
-              {hud.playMode === 'tournament' && hud.winnerSide === 1 && tournamentStep === 3
+              {hud.playMode === 'tournament' &&
+              hud.winnerSide === 1 &&
+              tournamentStep === tournamentTotalSteps - 1
                 ? 'IRON FIST GRAND CHAMPION!'
                 : 'TOURNAMENT VICTORY'}
             </span>
@@ -386,12 +406,18 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
             {winner ? `${winner.title} · ${winner.styleLabel}` : hud.bannerSubtext}
           </p>
 
-          {(earnedCoinsThisMatch > 0 || earnedPointsThisMatch > 0) && (
-            <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+          {(earnedCoinsThisMatch > 0 || earnedPointsThisMatch > 0 || earnedGemsThisMatch > 0) && (
+            <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
               <div className="py-2 px-2 rounded-lg bg-amber-500/12 border border-amber-400/35 text-xs">
                 <div className="text-[10px] text-stone-400">GOLD</div>
                 <div className="font-mono-num font-bold text-amber-300 flex items-center justify-center gap-1">
                   <Coins className="w-3.5 h-3.5" />+{earnedCoinsThisMatch}
+                </div>
+              </div>
+              <div className="py-2 px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/35 text-xs">
+                <div className="text-[10px] text-stone-400">GEMS</div>
+                <div className="font-mono-num font-bold text-cyan-300">
+                  +{earnedGemsThisMatch}
                 </div>
               </div>
               <div className="py-2 px-2 rounded-lg bg-sky-500/12 border border-sky-400/35 text-xs">
@@ -462,7 +488,9 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
               onClick={onNextTournamentMatch}
               className="w-full min-h-[46px] mb-2.5 flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-display font-bold text-sm tracking-wider uppercase hover:brightness-110 cursor-pointer"
             >
-              <span>Advance to Tournament Stage {tournamentStep + 2}/4</span>
+              <span>
+                Advance to Tournament Stage {tournamentStep + 2}/{tournamentTotalSteps}
+              </span>
               <ChevronRight className="w-4 h-4" />
             </button>
           )}
@@ -565,6 +593,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
       {showTouchControls && !hud.paused && !hud.isMatchOver && (
         <MobileTouchControls
           rageReady={hud.p1.rageReady}
+          finisherReady={hud.p1.finisherReady}
           onMoveState={onTouchMoveState}
           onJump={() => onTouchAction('jump')}
           onSidestep={onTouchSidestep}
@@ -583,10 +612,12 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
                   ['rp', 'RP (U)'],
                   ['lk', 'LK (K)'],
                   ['rk', 'RK (L)'],
+                  ['counter', 'Counter (R)'],
                   ['throw', 'Throw (E)'],
                   ['launcher', 'Upper'],
                   ['sweep', 'Sweep'],
-                  ['special', 'Special'],
+                  ['special', 'Special (I)'],
+                  ['finisher', 'Finisher (H)'],
                   ['jump', 'Jump'],
                 ] as const
               ).map(([act, label]) => (
@@ -604,7 +635,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
 
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0a0c14]/90 border border-white/10 text-xs text-stone-300">
             <span className="hidden lg:inline text-stone-400">
-              WASD Move &amp; Sidestep · J/U/K/L Attacks · E Throw · I Special · Hold Back Guard
+              WASD Move · J/U/K/L Strike · R Counter · E Throw · I Special · H Finisher
             </span>
             <span className="hidden lg:inline text-stone-600">·</span>
             <button

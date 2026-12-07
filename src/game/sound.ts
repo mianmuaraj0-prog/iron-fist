@@ -68,6 +68,20 @@ const STAGE_MUSIC_PROFILES: Record<StageId, StageMusicProfile> = {
     leadWave: 'triangle',
     bassCutoff: 540,
   },
+  cricketground: {
+    stepMs: 108,
+    bassRoots: [87.31, 98.0, 110.0, 98.0],
+    motif: [349.23, 440, 0, 523.25, 587.33, 0, 698.46, 587.33, 523.25, 0, 440, 392, 349.23, 0, 440, 523.25],
+    leadWave: 'sawtooth',
+    bassCutoff: 700,
+  },
+  stadium: {
+    stepMs: 104,
+    bassRoots: [98.0, 110.0, 130.81, 110.0],
+    motif: [392, 493.88, 587.33, 0, 783.99, 659.25, 587.33, 0, 493.88, 587.33, 659.25, 0, 783.99, 659.25, 587.33, 493.88],
+    leadWave: 'square',
+    bassCutoff: 780,
+  },
 };
 
 class ArcadeSoundEngine {
@@ -630,6 +644,60 @@ class ArcadeSoundEngine {
     osc2.start(now);
     osc.stop(now + 0.1);
     osc2.stop(now + 0.1);
+  }
+
+  public playCounterParry() {
+    this.triggerHaptic([16, 12, 30]);
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.muted) return;
+    const now = ctx.currentTime;
+    [880, 1318.5, 1760].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? 'triangle' : 'sine';
+      const t = now + i * 0.025;
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.18, t + 0.18);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+      osc.connect(gain);
+      gain.connect(this.sfxGain!);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    });
+  }
+
+  public playFinisherHit() {
+    this.triggerHaptic([35, 20, 65]);
+    this.playCrowdCheer('roar');
+    const ctx = this.ensureContext();
+    if (!ctx || !this.noiseBuffer || !this.sfxGain || this.muted) return;
+    const now = ctx.currentTime;
+    const sub = ctx.createOscillator();
+    const sGain = ctx.createGain();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(240, now);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 0.55);
+    sGain.gain.setValueAtTime(0.5, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    sub.connect(sGain);
+    sGain.connect(this.sfxGain);
+    sub.start(now);
+    sub.stop(now + 0.6);
+
+    const crack = ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(2600, now);
+    const cGain = ctx.createGain();
+    cGain.gain.setValueAtTime(0.45, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    crack.connect(filter);
+    filter.connect(cGain);
+    cGain.connect(this.sfxGain);
+    crack.start(now);
+    crack.stop(now + 0.36);
   }
 
   public playSidestep() {

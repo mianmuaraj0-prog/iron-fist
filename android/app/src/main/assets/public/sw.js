@@ -99,7 +99,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "7e77c7ec513e63d53737150fc0f8dba5"
   }, {
     "url": "index.html",
-    "revision": "e990db1391baffd449805a8f012df68c"
+    "revision": "8ea3fe7b5a08aff0b109427b229e5c3f"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
@@ -110,8 +110,20 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "src/assets/images/tournament_splash_bg_1796325025368.jpg",
     "revision": "137acb3d694b6d9276c030924bc4966c"
   }, {
+    "url": "src/assets/images/portrait_zayn_1796630768223.jpg",
+    "revision": "3322f3fc0e9ab3823477ddc47457f8f9"
+  }, {
+    "url": "src/assets/images/portrait_tiago_1796630767514.jpg",
+    "revision": "b9a97d31b7e38dab203cd37fb2e5deb6"
+  }, {
+    "url": "src/assets/images/portrait_tariq_1796630769430.jpg",
+    "revision": "ad59aa741d99dfec1f524c6a166b4950"
+  }, {
     "url": "src/assets/images/portrait_taehyun_1796325025848.jpg",
     "revision": "538d9272c39b28e6b76ab8f49841d967"
+  }, {
+    "url": "src/assets/images/portrait_santiago_1796630768932.jpg",
+    "revision": "8db8a0f555ee6e0a573399835c0688da"
   }, {
     "url": "src/assets/images/portrait_renji_1796325025903.jpg",
     "revision": "f065041a25fc451150dc261a5c846c34"
@@ -119,11 +131,17 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "src/assets/images/portrait_mateus_1796325026523.jpg",
     "revision": "c8f49c74fc8c2fc2bb3513418e457b4e"
   }, {
+    "url": "src/assets/images/portrait_kwame_1796630768765.jpg",
+    "revision": "f932ad8c3623d708e76dc9e9ee3e3cce"
+  }, {
     "url": "src/assets/images/portrait_kane_1796326740365.jpg",
     "revision": "c34d0774afd55b8cf6957fc29e8dd934"
   }, {
     "url": "src/assets/images/portrait_eltigre_1796325027008.jpg",
     "revision": "70659ce927f59b9fda389aca8192d964"
+  }, {
+    "url": "src/assets/images/portrait_arjun_1796630766821.jpg",
+    "revision": "bf78660cd9019fdf80817902d56eee9f"
   }, {
     "url": "src/assets/images/portrait_akane_1796326740621.jpg",
     "revision": "907d0b59f099b3c4eeb88d169286edf5"
@@ -131,16 +149,16 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "src/assets/images/iron_fist_icon_1796325025957.jpg",
     "revision": "eb3a5a68d9cb7e53202ffcc603f5f583"
   }, {
-    "url": "assets/web-BTpRI_7v.js",
+    "url": "assets/web-C7SRC01k.js",
     "revision": null
   }, {
-    "url": "assets/web-BK-n7DRT.js",
+    "url": "assets/web-B-Ms3sil.js",
     "revision": null
   }, {
-    "url": "assets/index-D2wKWFVU.js",
+    "url": "assets/index-DqYtau20.js",
     "revision": null
   }, {
-    "url": "assets/index-ByTltc-i.css",
+    "url": "assets/index-BsyHTTwg.css",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

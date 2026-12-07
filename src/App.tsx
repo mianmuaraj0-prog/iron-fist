@@ -6,6 +6,8 @@ import { WifiOff } from 'lucide-react';
 import { CharacterSelect } from './components/CharacterSelect';
 import { CommandListModal } from './components/CommandListModal';
 import { FighterHUD } from './components/FighterHUD';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { LuckyWheelModal } from './components/LuckyWheelModal';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { RewardedAdModal } from './components/RewardedAdModal';
 import { RewardsAchievementsModal } from './components/RewardsAchievementsModal';
@@ -13,6 +15,8 @@ import { SettingsModal } from './components/SettingsModal';
 import { SplashScreenOverlay } from './components/SplashScreenOverlay';
 import { StoreModal } from './components/StoreModal';
 import { TitleScreen } from './components/TitleScreen';
+import { UpgradeDojoModal } from './components/UpgradeDojoModal';
+import { auth } from './firebase';
 import { adMobService } from './game/admob';
 import { CosmeticSlot } from './game/catalog';
 import {
@@ -22,21 +26,30 @@ import {
   GameScreenMode,
   PlayMode,
 } from './game/engine';
-import { FIGHTERS, STAGES, StageId } from './game/fighters';
+import { FIGHTERS, STAGES, StageId, TOURNAMENTS } from './game/fighters';
+import { AuthUserInfo, subscribeAuthState, syncPlayerToCloud } from './game/leaderboard';
 import { soundEngine } from './game/sound';
 import {
+  FighterUpgradeStat,
   GameSettings,
   SaveData,
   applyMatchOutcome,
   claimAchievementReward,
   claimDailyReward,
+  claimEventTierReward,
+  claimMissionReward,
+  computeFighterCombatStats,
   equipCosmeticForFighter,
   getEquippedCosmetics,
   loadSaveData,
   persistSaveData,
   purchaseCosmetic,
   purchaseFighter,
+  purchaseStage,
+  purchaseTournament,
   resetAllSaveData,
+  spinLuckyWheel,
+  upgradeFighterStat,
 } from './game/storage';
 import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
 
@@ -65,6 +78,8 @@ const INITIAL_HUD: BattleHudSnapshot = {
   matchXpCollected: 0,
   matchItemsCollected: 0,
   matchThrowsLanded: 0,
+  matchCountersLanded: 0,
+  matchFinishersLanded: 0,
   pickupToast: '',
   p1: {
     id: FIGHTERS[0].id,
@@ -82,6 +97,7 @@ const INITIAL_HUD: BattleHudSnapshot = {
     hitCallout: '',
     guarding: false,
     rageReady: false,
+    finisherReady: false,
     rageMeter: 0,
     accentColor: FIGHTERS[0].palette.primary,
   },
@@ -101,24 +117,22 @@ const INITIAL_HUD: BattleHudSnapshot = {
     hitCallout: '',
     guarding: false,
     rageReady: false,
+    finisherReady: false,
     rageMeter: 0,
     accentColor: FIGHTERS[1].palette.primary,
   },
 };
 
-function buildTournamentLadder(playerId: string, startingStage: StageId): TournamentBout[] {
-  const rivals = FIGHTERS.filter((f) => f.id !== playerId);
-  const orderedRivals = [
-    ...rivals.filter((f) => f.id !== 'kane' && f.id !== 'eltigre'),
-    ...rivals.filter((f) => f.id === 'eltigre' || f.id === 'kane'),
-  ];
-  const finalRivals = orderedRivals.length >= 4 ? orderedRivals.slice(0, 4) : FIGHTERS.slice(0, 4);
+function buildTournamentLadder(playerId: string, tournamentId: string): TournamentBout[] {
+  const tour = TOURNAMENTS.find((t) => t.id === tournamentId) || TOURNAMENTS[0];
+  const pool = tour.rivalPool.filter((id) => id !== playerId);
+  const extra = FIGHTERS.map((f) => f.id).filter(
+    (id) => id !== playerId && !pool.includes(id),
+  );
+  const combinedRivals = [...pool, ...extra];
 
-  const otherStages = STAGES.filter((s) => s.id !== startingStage).map((s) => s.id);
-  const stageOrder: StageId[] = [startingStage, ...otherStages.slice(0, 3)];
-
-  return stageOrder.map((st, idx) => ({
-    fighterId: finalRivals[idx % finalRivals.length].id,
+  return tour.stageIds.map((st, idx) => ({
+    fighterId: combinedRivals[idx % combinedRivals.length] || FIGHTERS[0].id,
     stageId: st,
   }));
 }
@@ -138,6 +152,9 @@ export default function App() {
   const [p1Id, setP1Id] = useState<string>(() => loadSaveData().settings.lastP1Id);
   const [p2Id, setP2Id] = useState<string>(() => loadSaveData().settings.lastP2Id);
   const [stageId, setStageId] = useState<StageId>(() => loadSaveData().settings.lastStageId);
+  const [tournamentId, setTournamentId] = useState<string>(
+    () => loadSaveData().settings.lastTournamentId || 'world_open',
+  );
   const [useRageBoost, setUseRageBoost] = useState(false);
 
   const [tournamentStep, setTournamentStep] = useState(0);
@@ -149,12 +166,17 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showStore, setShowStore] = useState(false);
+  const [showUpgrades, setShowUpgrades] = useState(false);
+  const [showWheel, setShowWheel] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showRewards, setShowRewards] = useState(false);
   const [showPad, setShowPad] = useState(false);
   const [contextLost, setContextLost] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
 
   const [earnedCoinsThisMatch, setEarnedCoinsThisMatch] = useState(0);
+  const [earnedGemsThisMatch, setEarnedGemsThisMatch] = useState(0);
   const [earnedPointsThisMatch, setEarnedPointsThisMatch] = useState(0);
   const [earnedXpThisMatch, setEarnedXpThisMatch] = useState(0);
   const [levelsGainedThisMatch, setLevelsGainedThisMatch] = useState(0);
@@ -167,6 +189,10 @@ export default function App() {
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const isOnline = useOnlineStatus();
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+
+  useEffect(() => {
+    return subscribeAuthState((u) => setAuthUser(u));
+  }, []);
 
   useEffect(() => {
     const checkTouch = () => {
@@ -197,6 +223,7 @@ export default function App() {
       initial.settings.lastP2Id,
       getEquippedCosmetics(initial.progress, initial.settings.lastP1Id),
       getEquippedCosmetics(initial.progress, initial.settings.lastP2Id),
+      computeFighterCombatStats(initial.progress, initial.settings.lastP1Id),
     );
 
     soundEngine.setMuted(initial.settings.muted);
@@ -242,11 +269,19 @@ export default function App() {
     }
   }, [screen, hud.isMatchOver, hud.paused, hud.stageId]);
 
-  // Record match progress locally once when match ends
+  const activeTournament = TOURNAMENTS.find((t) => t.id === tournamentId) || TOURNAMENTS[0];
+  const tournamentTotalSteps = tournamentLadder.length || activeTournament.stageIds.length || 4;
+
+  // Record match progress locally & sync cloud leaderboard when signed in
   useEffect(() => {
     if (screen === 'playing' && hud.isMatchOver && !matchOutcomeRecordedRef.current) {
       matchOutcomeRecordedRef.current = true;
       const won = hud.winnerSide === 1;
+      const tour = TOURNAMENTS.find((t) => t.id === tournamentId) || TOURNAMENTS[0];
+      const totalSteps = tournamentLadder.length || tour.stageIds.length;
+      const tournamentGrandWin =
+        playMode === 'tournament' && won && tournamentStep === totalSteps - 1;
+
       const outcome = applyMatchOutcome(saveDataRef.current, {
         won,
         fighterId: p1Id,
@@ -259,13 +294,23 @@ export default function App() {
         stageXpCollected: hud.matchXpCollected,
         itemsCollectedCount: hud.matchItemsCollected,
         throwsLanded: hud.matchThrowsLanded,
-        tournamentGrandWin: playMode === 'tournament' && won && tournamentStep === 3,
+        countersLanded: hud.matchCountersLanded,
+        finishersLanded: hud.matchFinishersLanded,
+        tournamentGrandWin,
+        tournamentRewardGold: tour.rewardGold,
+        tournamentRewardGems: tour.rewardGems,
+        tournamentRewardPoints: tour.rewardPoints,
       });
       setSaveData(outcome.next);
       setEarnedCoinsThisMatch(outcome.earnedCoins);
+      setEarnedGemsThisMatch(outcome.earnedGems);
       setEarnedPointsThisMatch(outcome.earnedPoints);
       setEarnedXpThisMatch(outcome.earnedXp);
       setLevelsGainedThisMatch(outcome.levelsGained);
+
+      if (auth.currentUser?.emailVerified) {
+        syncPlayerToCloud(outcome.next.progress, p1Id).catch(() => {});
+      }
     }
   }, [
     screen,
@@ -278,22 +323,32 @@ export default function App() {
     hud.matchXpCollected,
     hud.matchItemsCollected,
     hud.matchThrowsLanded,
+    hud.matchCountersLanded,
+    hud.matchFinishersLanded,
     p1Id,
     playMode,
     difficulty,
     tournamentStep,
+    tournamentId,
+    tournamentLadder.length,
   ]);
 
   useEffect(() => {
+    const anyModalOpen =
+      showMoves ||
+      showSettings ||
+      showPrivacy ||
+      showStore ||
+      showUpgrades ||
+      showWheel ||
+      showLeaderboard ||
+      showRewards ||
+      showSplash;
+
     const onKey = (e: KeyboardEvent) => {
       if (
         screen === 'title' &&
-        !showMoves &&
-        !showSettings &&
-        !showPrivacy &&
-        !showStore &&
-        !showRewards &&
-        !showSplash &&
+        !anyModalOpen &&
         (e.code === 'Enter' || e.code === 'Space')
       ) {
         e.preventDefault();
@@ -301,7 +356,15 @@ export default function App() {
         soundEngine.playMenuConfirm();
         setScreen('select');
         engineRef.current?.setScreenMode('select');
-      } else if (screen === 'playing' && e.code === 'KeyM' && !showStore && !showRewards) {
+      } else if (
+        screen === 'playing' &&
+        e.code === 'KeyM' &&
+        !showStore &&
+        !showRewards &&
+        !showUpgrades &&
+        !showWheel &&
+        !showLeaderboard
+      ) {
         setShowMoves((prev) => {
           const next = !prev;
           engineRef.current?.setPaused(next);
@@ -311,7 +374,18 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, showMoves, showSettings, showPrivacy, showStore, showRewards, showSplash]);
+  }, [
+    screen,
+    showMoves,
+    showSettings,
+    showPrivacy,
+    showStore,
+    showUpgrades,
+    showWheel,
+    showLeaderboard,
+    showRewards,
+    showSplash,
+  ]);
 
   const updateSettings = useCallback((partial: Partial<GameSettings>) => {
     setSaveData((prev) => {
@@ -337,6 +411,7 @@ export default function App() {
     setP1Id(fresh.settings.lastP1Id);
     setP2Id(fresh.settings.lastP2Id);
     setStageId(fresh.settings.lastStageId);
+    setTournamentId(fresh.settings.lastTournamentId);
     setDifficulty(fresh.settings.difficulty);
     soundEngine.setMuted(fresh.settings.muted);
     soundEngine.setSfxVolume(fresh.settings.sfxVolume);
@@ -355,7 +430,7 @@ export default function App() {
   const handleWatchTitleRewardedAd = async () => {
     soundEngine.unlock();
     const res = await adMobService.showRewardedAd(() =>
-      requestWebAdModal('+150 Arena Gold & +1 Rage Start Charge'),
+      requestWebAdModal('+150 Arena Gold, +2 Gems & +1 Rage Start Charge'),
     );
     if (res.rewarded) {
       soundEngine.playVictory();
@@ -365,6 +440,7 @@ export default function App() {
         progress: {
           ...cur.progress,
           coins: cur.progress.coins + 150,
+          gems: cur.progress.gems + 2,
           rageBoostCharges: cur.progress.rageBoostCharges + 1,
         },
       };
@@ -414,6 +490,7 @@ export default function App() {
       p2Id,
       getEquippedCosmetics(p, id),
       getEquippedCosmetics(p, p2Id),
+      computeFighterCombatStats(p, id),
     );
   };
 
@@ -428,6 +505,7 @@ export default function App() {
       id,
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, id),
+      computeFighterCombatStats(p, p1Id),
     );
   };
 
@@ -437,6 +515,13 @@ export default function App() {
     setStageId(id);
     updateSettings({ lastStageId: id });
     engineRef.current?.setStage(id);
+  };
+
+  const handleSelectTournament = (id: string) => {
+    soundEngine.unlock();
+    soundEngine.playMenuMove();
+    setTournamentId(id);
+    updateSettings({ lastTournamentId: id });
   };
 
   const handleToggleRageBoost = () => {
@@ -484,6 +569,7 @@ export default function App() {
   const resetMatchUiCounters = () => {
     matchOutcomeRecordedRef.current = false;
     setEarnedCoinsThisMatch(0);
+    setEarnedGemsThisMatch(0);
     setEarnedPointsThisMatch(0);
     setEarnedXpThisMatch(0);
     setLevelsGainedThisMatch(0);
@@ -501,8 +587,10 @@ export default function App() {
     resetMatchUiCounters();
 
     const p = saveDataRef.current.progress;
+    const p1Mods = computeFighterCombatStats(p, p1Id);
+
     if (playMode === 'tournament') {
-      const ladder = buildTournamentLadder(p1Id, stageId);
+      const ladder = buildTournamentLadder(p1Id, tournamentId);
       setTournamentLadder(ladder);
       setTournamentStep(0);
       const first = ladder[0];
@@ -517,6 +605,7 @@ export default function App() {
         startingWithRage,
         getEquippedCosmetics(p, p1Id),
         getEquippedCosmetics(p, first.fighterId),
+        p1Mods,
       );
       return;
     }
@@ -530,13 +619,15 @@ export default function App() {
       startingWithRage,
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, p2Id),
+      p1Mods,
     );
   };
 
   const handleNextTournamentMatch = () => {
     soundEngine.unlock();
     soundEngine.playMenuConfirm();
-    const nextStep = Math.min(3, tournamentStep + 1);
+    const maxIdx = Math.max(0, tournamentTotalSteps - 1);
+    const nextStep = Math.min(maxIdx, tournamentStep + 1);
     const bout = tournamentLadder[nextStep] || { fighterId: p2Id, stageId };
     resetMatchUiCounters();
     setTournamentStep(nextStep);
@@ -553,13 +644,14 @@ export default function App() {
       false,
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, bout.fighterId),
+      computeFighterCombatStats(p, p1Id),
     );
   };
 
   const handleRematch = () => {
     if (
       playMode === 'tournament' &&
-      !(hud.winnerSide === 1 && tournamentStep === 3) &&
+      !(hud.winnerSide === 1 && tournamentStep === tournamentTotalSteps - 1) &&
       tournamentLadder[tournamentStep]
     ) {
       soundEngine.unlock();
@@ -576,6 +668,7 @@ export default function App() {
         false,
         getEquippedCosmetics(p, p1Id),
         getEquippedCosmetics(p, bout.fighterId),
+        computeFighterCombatStats(p, p1Id),
       );
       return;
     }
@@ -598,7 +691,7 @@ export default function App() {
     engineRef.current?.setScreenMode('select');
   };
 
-  const handleBuyFighter = (fighterId: string, currency: 'gold' | 'points') => {
+  const handleBuyFighter = (fighterId: string, currency: 'gold' | 'points' | 'gems') => {
     const res = purchaseFighter(saveDataRef.current, fighterId, currency);
     if (res.success) {
       soundEngine.playPurchase();
@@ -610,16 +703,67 @@ export default function App() {
         p2Id,
         getEquippedCosmetics(res.next.progress, fighterId),
         getEquippedCosmetics(res.next.progress, p2Id),
+        computeFighterCombatStats(res.next.progress, fighterId),
       );
     }
   };
 
-  const handleBuyCosmetic = (itemId: string, currency: 'gold' | 'points') => {
+  const handleBuyCosmetic = (itemId: string, currency: 'gold' | 'points' | 'gems') => {
     const res = purchaseCosmetic(saveDataRef.current, itemId, currency);
     if (res.success) {
       soundEngine.playPurchase();
       setSaveData(res.next);
     }
+  };
+
+  const handleBuyStage = (targetStageId: StageId, currency: 'gold' | 'gems') => {
+    const res = purchaseStage(saveDataRef.current, targetStageId, currency);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      handleSelectStage(targetStageId);
+    }
+  };
+
+  const handleBuyTournament = (targetTourId: string, currency: 'gold' | 'gems') => {
+    const res = purchaseTournament(saveDataRef.current, targetTourId, currency);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      handleSelectTournament(targetTourId);
+    }
+  };
+
+  const handleUpgradeStat = (
+    fighterId: string,
+    stat: FighterUpgradeStat,
+    currency: 'gold' | 'gems',
+  ) => {
+    const res = upgradeFighterStat(saveDataRef.current, fighterId, stat, currency);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      engineRef.current?.setFighters(
+        p1Id,
+        p2Id,
+        getEquippedCosmetics(res.next.progress, p1Id),
+        getEquippedCosmetics(res.next.progress, p2Id),
+        computeFighterCombatStats(res.next.progress, p1Id),
+      );
+    }
+  };
+
+  const handleSpinWheel = (mode: 'free' | 'ticket' | 'gems') => {
+    const res = spinLuckyWheel(saveDataRef.current, mode);
+    if (res.prize) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+    }
+    return {
+      sliceIndex: res.sliceIndex,
+      prize: res.prize,
+      reason: res.reason,
+    };
   };
 
   const handleEquipCosmetic = (fighterId: string, slot: CosmeticSlot, itemId: string) => {
@@ -631,6 +775,7 @@ export default function App() {
       p2Id,
       getEquippedCosmetics(next.progress, p1Id),
       getEquippedCosmetics(next.progress, p2Id),
+      computeFighterCombatStats(next.progress, p1Id),
     );
   };
 
@@ -642,12 +787,41 @@ export default function App() {
     }
   };
 
+  const handleClaimMission = (id: string) => {
+    const res = claimMissionReward(saveDataRef.current, id);
+    if (res.claimed) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+    }
+  };
+
+  const handleClaimEventTier = (id: string) => {
+    const res = claimEventTierReward(saveDataRef.current, id);
+    if (res.claimed) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+    }
+  };
+
   const handleClaimAchievement = (id: string) => {
     const res = claimAchievementReward(saveDataRef.current, id);
     if (res.claimed) {
       soundEngine.playPurchase();
       setSaveData(res.next);
     }
+  };
+
+  const handleUpdatePlayerHandle = (handle: string) => {
+    const cur = saveDataRef.current;
+    const next: SaveData = {
+      ...cur,
+      progress: {
+        ...cur.progress,
+        playerHandle: handle,
+      },
+    };
+    persistSaveData(next);
+    setSaveData(next);
   };
 
   const showTouchControls =
@@ -695,6 +869,21 @@ export default function App() {
             soundEngine.playMenuConfirm();
             setShowStore(true);
           }}
+          onOpenUpgrades={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowUpgrades(true);
+          }}
+          onOpenWheel={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowWheel(true);
+          }}
+          onOpenLeaderboard={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowLeaderboard(true);
+          }}
           onOpenRewards={() => {
             soundEngine.unlock();
             soundEngine.playMenuConfirm();
@@ -739,6 +928,7 @@ export default function App() {
           p1Id={p1Id}
           p2Id={p2Id}
           stageId={stageId}
+          tournamentId={tournamentId}
           progress={saveData.progress}
           rageBoostCharges={saveData.progress.rageBoostCharges}
           useRageBoost={useRageBoost}
@@ -746,10 +936,16 @@ export default function App() {
           onSelectP1={handleSelectP1}
           onSelectP2={handleSelectP2}
           onSelectStage={handleSelectStage}
+          onSelectTournament={handleSelectTournament}
           onOpenStore={() => {
             soundEngine.unlock();
             soundEngine.playMenuConfirm();
             setShowStore(true);
+          }}
+          onOpenUpgrades={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowUpgrades(true);
           }}
           onBack={handleBackToTitle}
           onStartFight={handleStartFight}
@@ -765,10 +961,12 @@ export default function App() {
           showTouchControls={showTouchControls}
           showFps={saveData.settings.showFps}
           earnedCoinsThisMatch={earnedCoinsThisMatch}
+          earnedGemsThisMatch={earnedGemsThisMatch}
           earnedPointsThisMatch={earnedPointsThisMatch}
           earnedXpThisMatch={earnedXpThisMatch}
           levelsGainedThisMatch={levelsGainedThisMatch}
           tournamentStep={tournamentStep}
+          tournamentTotalSteps={tournamentTotalSteps}
           doubleRewardClaimed={doubleRewardClaimed}
           onTogglePad={() => setShowPad((p) => !p)}
           onToggleMute={() => updateSettings({ muted: !saveData.settings.muted })}
@@ -801,9 +999,39 @@ export default function App() {
           onSelectActiveFighter={handleSelectP1}
           onBuyFighter={handleBuyFighter}
           onBuyCosmetic={handleBuyCosmetic}
+          onBuyStage={handleBuyStage}
+          onBuyTournament={handleBuyTournament}
           onEquipCosmetic={handleEquipCosmetic}
           onWatchRewardedAd={handleWatchTitleRewardedAd}
           onClose={() => setShowStore(false)}
+        />
+      )}
+
+      {showUpgrades && (
+        <UpgradeDojoModal
+          progress={saveData.progress}
+          activeFighterId={p1Id}
+          onSelectActiveFighter={handleSelectP1}
+          onUpgradeStat={handleUpgradeStat}
+          onClose={() => setShowUpgrades(false)}
+        />
+      )}
+
+      {showWheel && (
+        <LuckyWheelModal
+          progress={saveData.progress}
+          onSpin={handleSpinWheel}
+          onClose={() => setShowWheel(false)}
+        />
+      )}
+
+      {showLeaderboard && (
+        <LeaderboardModal
+          progress={saveData.progress}
+          favoriteFighterId={p1Id}
+          authUser={authUser}
+          onUpdatePlayerHandle={handleUpdatePlayerHandle}
+          onClose={() => setShowLeaderboard(false)}
         />
       )}
 
@@ -811,6 +1039,8 @@ export default function App() {
         <RewardsAchievementsModal
           progress={saveData.progress}
           onClaimDaily={handleClaimDaily}
+          onClaimMission={handleClaimMission}
+          onClaimEventTier={handleClaimEventTier}
           onClaimAchievement={handleClaimAchievement}
           onClose={() => setShowRewards(false)}
         />

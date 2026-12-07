@@ -1,0 +1,302 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  CloudUpload,
+  Globe,
+  LogIn,
+  LogOut,
+  RefreshCw,
+  Trophy,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { FIGHTERS } from '../game/fighters';
+import {
+  AuthUserInfo,
+  LeaderboardRow,
+  fetchGlobalLeaderboard,
+  signInWithGoogle,
+  signOutGoogle,
+  syncPlayerToCloud,
+} from '../game/leaderboard';
+import { PlayerProgress, computeTournamentRank } from '../game/storage';
+
+interface LeaderboardModalProps {
+  progress: PlayerProgress;
+  favoriteFighterId: string;
+  authUser: AuthUserInfo | null;
+  onUpdatePlayerHandle: (handle: string) => void;
+  onClose: () => void;
+}
+
+export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
+  progress,
+  favoriteFighterId,
+  authUser,
+  onUpdatePlayerHandle,
+  onClose,
+}) => {
+  const [rows, setRows] = useState<LeaderboardRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+  const [handleInput, setHandleInput] = useState(progress.playerHandle || 'Contender');
+
+  const loadRows = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const list = await fetchGlobalLeaderboard(25);
+      setRows(list);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? 'Could not reach online leaderboard right now. Check connection and try Refresh.'
+          : 'Failed to load global rankings.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRows();
+  }, [loadRows]);
+
+  const handleSignIn = async () => {
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const user = await signInWithGoogle();
+      setStatusMsg(`Signed in as ${user.displayName}. Ready to sync score!`);
+    } catch {
+      setErrorMsg('Google sign-in was cancelled or blocked.');
+    }
+  };
+
+  const handleSignOut = async () => {
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      await signOutGoogle();
+      setStatusMsg('Signed out.');
+    } catch {
+      setErrorMsg('Unable to sign out right now.');
+    }
+  };
+
+  const handleSync = async () => {
+    setErrorMsg('');
+    setStatusMsg('');
+    const trimmed = handleInput.trim().slice(0, 40) || 'Contender';
+    if (trimmed !== progress.playerHandle) {
+      onUpdatePlayerHandle(trimmed);
+    }
+    setSyncing(true);
+    try {
+      await syncPlayerToCloud(
+        { ...progress, playerHandle: trimmed },
+        favoriteFighterId,
+      );
+      setStatusMsg('Rankings & score synced to global leaderboard!');
+      await loadRows();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Score sync failed.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const localRank = computeTournamentRank(progress.totalWins, progress.level);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/82">
+      <div className="w-full max-w-4xl bg-[#0b0e17] border border-sky-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-sky-500/20 border border-sky-400/50 flex items-center justify-center">
+              <Globe className="w-5 h-5 text-sky-400" />
+            </div>
+            <div>
+              <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
+                WORLD CHAMPIONSHIP LEADERBOARD
+              </h2>
+              <p className="text-xs text-stone-400">
+                Live Firebase rankings across global contenders · Top 25 by Rank Points
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadRows()}
+              disabled={loading}
+              className="min-h-[36px] px-3 rounded-md bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-semibold text-stone-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Leaderboard"
+              className="p-2 rounded-md bg-white/5 hover:bg-white/15 text-stone-300 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Account & Sync Bar */}
+        <div className="my-3 rounded-xl bg-[#121625] border border-white/12 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {authUser ? (
+              <>
+                <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-300">
+                  <UserCheck className="w-4 h-4" />
+                  <span className="font-semibold">{authUser.displayName}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="min-h-[34px] px-2.5 rounded-md bg-white/5 hover:bg-white/15 text-xs text-stone-300 flex items-center gap-1 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleSignIn()}
+                className="min-h-[38px] px-3.5 rounded-md bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign in with Google to Post Rank</span>
+              </button>
+            )}
+
+            <div className="text-xs text-stone-400">
+              Your Stats:{' '}
+              <span className="text-amber-300 font-semibold">
+                {localRank} · LV.{progress.level} · {progress.totalWins}W · {progress.points} Pts
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={handleInput}
+              maxLength={40}
+              onChange={(e) => setHandleInput(e.target.value)}
+              onBlur={() => onUpdatePlayerHandle(handleInput.trim().slice(0, 40) || 'Contender')}
+              placeholder="Fighter Handle"
+              aria-label="Leaderboard Display Handle"
+              className="min-h-[36px] w-44 px-3 rounded-md bg-[#090b12] border border-white/15 text-xs text-white focus:outline-none focus:border-amber-400"
+            />
+            <button
+              type="button"
+              disabled={!authUser || syncing}
+              onClick={() => void handleSync()}
+              className="min-h-[36px] px-3.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-display font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
+            >
+              <CloudUpload className="w-4 h-4" />
+              <span>{syncing ? 'Syncing...' : 'Sync Score'}</span>
+            </button>
+          </div>
+        </div>
+
+        {statusMsg && (
+          <div className="mb-2 px-3 py-2 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-300">
+            {statusMsg}
+          </div>
+        )}
+        {errorMsg && (
+          <div className="mb-2 px-3 py-2 rounded-md bg-rose-500/15 border border-rose-400/40 text-xs text-rose-300">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Leaderboard Table */}
+        <div className="flex-1 overflow-y-auto rounded-lg border border-white/10 bg-[#0d101b]">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#14192b] text-stone-400 font-display uppercase tracking-wider sticky top-0">
+              <tr>
+                <th className="py-2.5 px-3 w-10">#</th>
+                <th className="py-2.5 px-3">Player</th>
+                <th className="py-2.5 px-3 hidden sm:table-cell">Main Fighter</th>
+                <th className="py-2.5 px-3 hidden md:table-cell">Rank Title</th>
+                <th className="py-2.5 px-3 text-right">LV</th>
+                <th className="py-2.5 px-3 text-right hidden sm:table-cell">PWR</th>
+                <th className="py-2.5 px-3 text-right">Wins</th>
+                <th className="py-2.5 px-3 text-right">Points</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-stone-400">
+                    Loading global championship standings...
+                  </td>
+                </tr>
+              ) : rows.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-stone-400">
+                    No contenders posted yet. Sign in with Google and sync your score to claim #1!
+                  </td>
+                </tr>
+              ) : (
+                rows.map((row, idx) => {
+                  const isMe = authUser?.uid === row.uid;
+                  const fighter = FIGHTERS.find((f) => f.id === row.favoriteFighterId);
+                  return (
+                    <tr
+                      key={row.uid}
+                      className={
+                        isMe
+                          ? 'bg-amber-500/15 text-amber-100 font-semibold'
+                          : 'hover:bg-white/5 text-stone-200'
+                      }
+                    >
+                      <td className="py-2.5 px-3 font-mono-num font-bold">
+                        {idx === 0 ? (
+                          <span className="inline-flex items-center gap-1 text-amber-400">
+                            <Trophy className="w-3.5 h-3.5" /> 1
+                          </span>
+                        ) : (
+                          idx + 1
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 truncate max-w-[140px]">
+                        {row.displayName} {isMe && <span className="text-amber-400">(You)</span>}
+                      </td>
+                      <td className="py-2.5 px-3 hidden sm:table-cell text-stone-300">
+                        {fighter ? fighter.name : row.favoriteFighterId}
+                      </td>
+                      <td className="py-2.5 px-3 hidden md:table-cell text-amber-300">
+                        {row.rankTitle}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num">{row.level}</td>
+                      <td className="py-2.5 px-3 text-right font-mono-num hidden sm:table-cell text-sky-300">
+                        {row.powerRating}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num text-emerald-300">
+                        {row.wins}
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono-num font-bold text-amber-300">
+                        {row.points}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

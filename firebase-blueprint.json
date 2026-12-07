@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public tournament ranking entry for an Iron Fist III contender (strictly non-PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated user ID owning this leaderboard entry.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public fighter handle shown on the global leaderboard.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "rankTitle": {
+          "type": "string",
+          "description": "Computed tournament rank title.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "favoriteFighterId": {
+          "type": "string",
+          "description": "Selected signature fighter ID.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total career match victories."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total career tournament ranking points."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Player account level."
+        },
+        "powerRating": {
+          "type": "integer",
+          "description": "Composite fighter combat power rating."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "rankTitle",
+        "favoriteFighterId",
+        "wins",
+        "points",
+        "level",
+        "powerRating",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated player profile and cloud progress summary (owner-only read/write).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email (strictly isolated to owner).",
+          "maxLength": 128
+        },
+        "coins": {
+          "type": "integer",
+          "description": "Standard arena coin balance."
+        },
+        "gems": {
+          "type": "integer",
+          "description": "Premium gem balance."
+        },
+        "points": {
+          "type": "integer",
+          "description": "Career ranking points."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Account progression level."
+        },
+        "totalWins": {
+          "type": "integer",
+          "description": "Total career wins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "coins",
+        "gems",
+        "points",
+        "level",
+        "totalWins",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Global leaderboard rankings keyed by authenticated userId."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private player profile and currency/progress summary restricted strictly to the owning user."
+    }
+  }
+}

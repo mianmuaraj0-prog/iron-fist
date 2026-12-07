@@ -19,7 +19,16 @@ import {
 } from './fighters';
 import { applyFighterPose, buildFighterRig, FighterRig, RigPoseState } from './models';
 import { soundEngine } from './sound';
-import type { GraphicsQuality } from './storage';
+import type { FighterCombatModifiers, GraphicsQuality } from './storage';
+
+const DEFAULT_COMBAT_MODIFIERS: FighterCombatModifiers = {
+  damageMult: 1,
+  speedMult: 1,
+  defenseMult: 1,
+  maxHpBonus: 0,
+  specialMult: 1,
+  powerRating: 1000,
+};
 
 export type GameScreenMode = 'title' | 'select' | 'playing';
 export type PlayMode = 'arcade' | 'versus' | 'practice' | 'tournament';
@@ -42,6 +51,7 @@ export interface FighterHudSnapshot {
   hitCallout: string;
   guarding: boolean;
   rageReady: boolean;
+  finisherReady: boolean;
   rageMeter: number;
   accentColor: string;
 }
@@ -68,6 +78,8 @@ export interface BattleHudSnapshot {
   matchXpCollected: number;
   matchItemsCollected: number;
   matchThrowsLanded: number;
+  matchCountersLanded: number;
+  matchFinishersLanded: number;
   pickupToast: string;
 }
 
@@ -75,6 +87,7 @@ interface FighterRuntime {
   side: 1 | 2;
   profile: FighterProfile;
   cosmeticsKey: string;
+  modifiers: FighterCombatModifiers;
   rig: FighterRig;
   x: number;
   y: number;
@@ -227,6 +240,8 @@ export class FightingGameEngine {
   private matchXpCollected = 0;
   private matchItemsCollected = 0;
   private matchThrowsLanded = 0;
+  private matchCountersLanded = 0;
+  private matchFinishersLanded = 0;
   private pickupToast = '';
   private pickupToastTimer = 0;
 
@@ -486,17 +501,20 @@ export class FightingGameEngine {
     profile: FighterProfile,
     startX: number,
     cosmetics: EquippedCosmetics,
+    modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
   ): FighterRuntime {
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     const rig = buildFighterRig(profile, side === 2, maxAniso, cosmetics);
     rig.root.position.set(startX, 0, 0);
     const facing: 1 | -1 = side === 1 ? 1 : -1;
     rig.root.rotation.y = facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    const maxHp = 100 + modifiers.maxHpBonus;
 
     return {
       side,
       profile,
       cosmeticsKey: JSON.stringify(cosmetics),
+      modifiers,
       rig,
       x: startX,
       y: 0,
@@ -505,9 +523,9 @@ export class FightingGameEngine {
       vy: 0,
       vz: 0,
       facing,
-      hp: 100,
-      maxHp: 100,
-      trailHp: 100,
+      hp: maxHp,
+      maxHp,
+      trailHp: maxHp,
       rageMeter: 0,
       roundsWon: 0,
       comboCount: 0,
@@ -540,6 +558,8 @@ export class FightingGameEngine {
     p2Id: string,
     p1Cosmetics: EquippedCosmetics = {},
     p2Cosmetics: EquippedCosmetics = {},
+    p1Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
+    p2Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
   ) {
     const prof1 = FIGHTERS.find((f) => f.id === p1Id) || FIGHTERS[0];
     const prof2 = FIGHTERS.find((f) => f.id === p2Id) || FIGHTERS[1];
@@ -549,14 +569,25 @@ export class FightingGameEngine {
     if (this.p1.profile.id !== prof1.id || this.p1.cosmeticsKey !== k1) {
       this.scene.remove(this.p1.rig.root);
       this.p1.rig.dispose();
-      this.p1 = this.createFighterRuntime(1, prof1, -2.0, p1Cosmetics);
+      this.p1 = this.createFighterRuntime(1, prof1, -2.0, p1Cosmetics, p1Modifiers);
       this.scene.add(this.p1.rig.root);
+    } else {
+      this.p1.modifiers = p1Modifiers;
+      this.p1.maxHp = 100 + p1Modifiers.maxHpBonus;
+      this.p1.hp = Math.min(this.p1.hp, this.p1.maxHp);
+      this.p1.trailHp = this.p1.hp;
     }
+
     if (this.p2.profile.id !== prof2.id || this.p2.cosmeticsKey !== k2) {
       this.scene.remove(this.p2.rig.root);
       this.p2.rig.dispose();
-      this.p2 = this.createFighterRuntime(2, prof2, 2.0, p2Cosmetics);
+      this.p2 = this.createFighterRuntime(2, prof2, 2.0, p2Cosmetics, p2Modifiers);
       this.scene.add(this.p2.rig.root);
+    } else {
+      this.p2.modifiers = p2Modifiers;
+      this.p2.maxHp = 100 + p2Modifiers.maxHpBonus;
+      this.p2.hp = Math.min(this.p2.hp, this.p2.maxHp);
+      this.p2.trailHp = this.p2.hp;
     }
     this.emitHud();
   }
@@ -600,11 +631,13 @@ export class FightingGameEngine {
     rageStartBoost = false,
     p1Cosmetics: EquippedCosmetics = {},
     p2Cosmetics: EquippedCosmetics = {},
+    p1Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
+    p2Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
   ) {
     this.playMode = playMode;
     this.difficulty = difficulty;
     this.setStage(stageId);
-    this.setFighters(p1Id, p2Id, p1Cosmetics, p2Cosmetics);
+    this.setFighters(p1Id, p2Id, p1Cosmetics, p2Cosmetics, p1Modifiers, p2Modifiers);
     this.p1.roundsWon = 0;
     this.p2.roundsWon = 0;
     this.p1.maxCombo = 0;
@@ -616,6 +649,8 @@ export class FightingGameEngine {
     this.matchXpCollected = 0;
     this.matchItemsCollected = 0;
     this.matchThrowsLanded = 0;
+    this.matchCountersLanded = 0;
+    this.matchFinishersLanded = 0;
     this.pickupToast = '';
     this.pickupToastTimer = 0;
     this.roundNumber = 1;
@@ -638,7 +673,18 @@ export class FightingGameEngine {
 
   public triggerTouchAction(
     side: 1 | 2,
-    action: 'lp' | 'rp' | 'lk' | 'rk' | 'special' | 'launcher' | 'sweep' | 'jump' | 'throw',
+    action:
+      | 'lp'
+      | 'rp'
+      | 'lk'
+      | 'rk'
+      | 'special'
+      | 'launcher'
+      | 'sweep'
+      | 'jump'
+      | 'throw'
+      | 'counter'
+      | 'finisher',
   ) {
     if (this.screenMode !== 'playing' || this.phase !== 'fight' || this.paused) return;
     const f = side === 1 ? this.p1 : this.p2;
@@ -651,6 +697,10 @@ export class FightingGameEngine {
     }
     if (action === 'special') {
       this.tryStartAttack(f, opp, 'rageSpecial');
+    } else if (action === 'counter') {
+      this.tryStartAttack(f, opp, 'counter');
+    } else if (action === 'finisher') {
+      this.tryStartFinisher(f, opp);
     } else if (action === 'throw') {
       this.tryStartAttack(f, opp, 'throw');
     } else if (action === 'launcher') {
@@ -1146,6 +1196,8 @@ export class FightingGameEngine {
       rk: singlePlayer ? ['KeyL', 'KeyV'] : ['KeyL'],
       special: singlePlayer ? ['KeyI', 'KeyQ'] : ['KeyI'],
       throwMove: singlePlayer ? ['KeyE', 'KeyF'] : ['KeyE'],
+      counterMove: singlePlayer ? ['KeyR'] : ['KeyR'],
+      finisherMove: singlePlayer ? ['KeyH'] : ['KeyH'],
     });
 
     if (this.playMode === 'versus') {
@@ -1162,6 +1214,8 @@ export class FightingGameEngine {
         rk: ['Semicolon', 'Numpad5'],
         special: ['Quote', 'Numpad6'],
         throwMove: ['BracketRight', 'Numpad3'],
+        counterMove: ['BracketLeft', 'Numpad7'],
+        finisherMove: ['Numpad9'],
       });
     }
   }
@@ -1183,6 +1237,8 @@ export class FightingGameEngine {
       rk: string[];
       special: string[];
       throwMove: string[];
+      counterMove: string[];
+      finisherMove: string[];
     },
   ) {
     const canAct =
@@ -1220,18 +1276,26 @@ export class FightingGameEngine {
 
     if (canAct && !f.activeMove && f.y <= 0.02 && this.consumeJustPressed(keys.jump)) {
       f.vy = f.profile.jumpForce;
-      f.vx = moveX * f.profile.walkSpeed * 0.75;
+      f.vx = moveX * f.profile.walkSpeed * f.modifiers.speedMult * 0.75;
     }
 
     if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0) {
       const speedMult = holdingBack ? 0.75 : 1.0;
-      const targetVx = moveX * f.profile.walkSpeed * speedMult;
+      const targetVx = moveX * f.profile.walkSpeed * f.modifiers.speedMult * speedMult;
       f.vx = THREE.MathUtils.damp(f.vx, targetVx, 18, dt);
     }
 
     if (!canAct) return;
 
-    if (this.consumeJustPressed(keys.throwMove)) {
+    if (this.consumeJustPressed(keys.finisherMove)) {
+      if (!f.activeMove && f.y <= 0.02) {
+        this.tryStartFinisher(f, opp);
+      }
+    } else if (this.consumeJustPressed(keys.counterMove)) {
+      if (!f.activeMove && f.y <= 0.02) {
+        this.tryStartAttack(f, opp, 'counter');
+      }
+    } else if (this.consumeJustPressed(keys.throwMove)) {
       if (!f.activeMove && f.y <= 0.02) {
         this.tryStartAttack(f, opp, 'throw');
       }
@@ -1278,6 +1342,20 @@ export class FightingGameEngine {
     this.tryStartAttack(f, opp, btn);
   }
 
+  private isFinisherReady(f: FighterRuntime, opp: FighterRuntime): boolean {
+    return f.rageMeter >= 80 || opp.hp <= opp.maxHp * 0.35;
+  }
+
+  private tryStartFinisher(f: FighterRuntime, opp: FighterRuntime) {
+    if (this.isFinisherReady(f, opp)) {
+      this.tryStartAttack(f, opp, 'finisher');
+    } else if (f.side === 1) {
+      this.pickupToast = 'FINISHER NEEDS 80% RAGE OR OPP ≤ 35% HP';
+      this.pickupToastTimer = 1.6;
+      this.emitHud();
+    }
+  }
+
   private tryStartAttack(
     f: FighterRuntime,
     opp: FighterRuntime,
@@ -1295,11 +1373,16 @@ export class FightingGameEngine {
     const dx = opp.x - f.x;
     const dist = Math.abs(dx);
     if (dist > 0.8 && f.y <= 0.02) {
-      f.vx = f.facing * (moveId === 'rageSpecial' || moveId === 'powerCrush' ? 3.8 : 2.1);
+      f.vx =
+        f.facing *
+        (moveId === 'rageSpecial' || moveId === 'powerCrush' || moveId === 'finisher' ? 4.2 : 2.1);
     }
 
-    if (moveId === 'rageSpecial') {
-      this.cinematicSweep = Math.max(this.cinematicSweep, 0.42);
+    if (moveId === 'rageSpecial' || moveId === 'finisher') {
+      this.cinematicSweep = Math.max(this.cinematicSweep, moveId === 'finisher' ? 0.72 : 0.42);
+      if (moveId === 'finisher') {
+        this.camZoomBoost = Math.max(this.camZoomBoost, 1.15);
+      }
     }
 
     this.motionBlurStrength = Math.max(
@@ -1386,6 +1469,10 @@ export class FightingGameEngine {
         const r = Math.random();
         if (pl.juggled) {
           this.tryStartAttack(ai, pl, r < 0.5 ? 'rk' : 'lp');
+        } else if (this.isFinisherReady(ai, pl) && r < 0.22) {
+          this.tryStartAttack(ai, pl, 'finisher');
+        } else if (pl.activeMove && r < 0.24) {
+          this.tryStartAttack(ai, pl, 'counter');
         } else if (pl.guarding && absDx <= 1.55 && r < 0.45) {
           this.tryStartAttack(ai, pl, 'throw');
         } else if (r < 0.32) {
@@ -1464,7 +1551,7 @@ export class FightingGameEngine {
 
     if (f.sidestepTimer > 0) {
       f.sidestepTimer = Math.max(0, f.sidestepTimer - dt);
-      f.vz = f.sidestepDir * f.profile.sidestepSpeed;
+      f.vz = f.sidestepDir * f.profile.sidestepSpeed * f.modifiers.speedMult;
     } else {
       f.vz = THREE.MathUtils.damp(f.vz, 0, 16, dt);
     }
@@ -1667,10 +1754,10 @@ export class FightingGameEngine {
     const sparkY = def.y + (move.height === 'low' ? 0.35 : move.height === 'mid' ? 1.15 : 1.55);
     const sparkZ = (att.z + def.z) * 0.5;
 
-    const isBlocked = def.guarding && move.height !== 'low' && def.y <= 0.05;
+    const isBlocked = def.guarding && move.height !== 'low' && def.y <= 0.05 && !move.isFinisher;
 
     if (isBlocked) {
-      def.hp = Math.max(1, def.hp - move.chipDamage);
+      def.hp = Math.max(1, def.hp - Math.round(move.chipDamage * def.modifiers.defenseMult));
       def.blockstunTimer = move.blockstun;
       def.vx = att.facing * move.knockbackX * 2.2;
       def.flashTimer = 0.1;
@@ -1683,14 +1770,24 @@ export class FightingGameEngine {
       return;
     }
 
-    const isCounter = def.activeMove !== null;
+    const isCounter = def.activeMove !== null || Boolean(move.isCounter);
+    const isFinisher = Boolean(move.isFinisher);
     const isRageBoost = att.rageMeter >= 100 && move.id === 'rageSpecial';
-    const counterMult = isCounter ? 1.2 : 1.0;
+    const counterMult = move.isCounter && def.activeMove !== null ? 1.45 : isCounter ? 1.2 : 1.0;
     const rageMult = isRageBoost ? 1.25 : 1.0;
-    const rawDamage = move.damage * att.profile.damageMultiplier * counterMult * rageMult;
-    const dmg = Math.round(rawDamage);
+    const specialScale =
+      move.id === 'rageSpecial' || move.id === 'finisher' ? att.modifiers.specialMult : 1.0;
+    const rawDamage =
+      move.damage *
+      att.profile.damageMultiplier *
+      att.modifiers.damageMult *
+      specialScale *
+      def.modifiers.defenseMult *
+      counterMult *
+      rageMult;
+    const dmg = Math.max(1, Math.round(rawDamage));
 
-    if (isRageBoost) {
+    if (isRageBoost || isFinisher) {
       att.rageMeter = 0;
     }
 
@@ -1698,7 +1795,7 @@ export class FightingGameEngine {
     def.activeMove = null;
     def.queuedAction = null;
     def.flashTimer = 0.14;
-    att.rageMeter = Math.min(100, att.rageMeter + 16);
+    att.rageMeter = Math.min(100, att.rageMeter + (isFinisher ? 0 : 16));
     def.rageMeter = Math.min(100, def.rageMeter + 20);
 
     att.comboCount += 1;
@@ -1706,7 +1803,20 @@ export class FightingGameEngine {
     att.maxCombo = Math.max(att.maxCombo, att.comboCount);
     att.comboResetTimer = 1.65;
 
-    if (isRageBoost) {
+    if (att.side === 1) {
+      if (move.isCounter) this.matchCountersLanded += 1;
+      if (isFinisher) this.matchFinishersLanded += 1;
+    }
+
+    if (isFinisher) {
+      att.hitCallout = 'FINISHER ART!';
+      this.slowMoTimer = Math.max(this.slowMoTimer, 0.45);
+      this.slowMoScale = 0.25;
+      soundEngine.playFinisherHit();
+    } else if (move.isCounter) {
+      att.hitCallout = def.activeMove !== null ? 'PARRY COUNTER!' : 'COUNTER STRIKE!';
+      soundEngine.playCounterParry();
+    } else if (isRageBoost) {
       att.hitCallout = 'RAGE BURST!';
       soundEngine.playCrowdCheer('roar');
     } else if (isCounter) {
@@ -1739,26 +1849,32 @@ export class FightingGameEngine {
       def.vx = att.facing * move.knockbackX * 2.5;
     }
 
-    soundEngine.playHit(move.soundWeight, isCounter);
+    if (!isFinisher && !move.isCounter) {
+      soundEngine.playHit(move.soundWeight, isCounter);
+    }
     this.hitstopTimer =
-      move.soundWeight === 'electric'
-        ? 0.075
-        : move.soundWeight === 'launcher'
-          ? 0.064
-          : move.soundWeight === 'heavy'
-            ? 0.048
-            : 0.025;
+      isFinisher
+        ? 0.1
+        : move.soundWeight === 'electric'
+          ? 0.075
+          : move.soundWeight === 'launcher'
+            ? 0.064
+            : move.soundWeight === 'heavy'
+              ? 0.048
+              : 0.025;
     this.cameraShake =
-      move.soundWeight === 'electric'
-        ? 0.28
-        : move.soundWeight === 'launcher'
-          ? 0.21
-          : move.soundWeight === 'heavy'
-            ? 0.12
-            : 0.055;
+      isFinisher
+        ? 0.36
+        : move.soundWeight === 'electric'
+          ? 0.28
+          : move.soundWeight === 'launcher'
+            ? 0.21
+            : move.soundWeight === 'heavy'
+              ? 0.12
+              : 0.055;
     this.hitFlash =
-      move.soundWeight === 'electric' || isCounter
-        ? 0.45
+      isFinisher || move.soundWeight === 'electric' || isCounter
+        ? 0.5
         : move.soundWeight === 'launcher'
           ? 0.3
           : 0;
@@ -1962,7 +2078,7 @@ export class FightingGameEngine {
     this.camera.lookAt(_lookTarget);
   }
 
-  private toHudFighter(f: FighterRuntime): FighterHudSnapshot {
+  private toHudFighter(f: FighterRuntime, opp: FighterRuntime): FighterHudSnapshot {
     return {
       id: f.profile.id,
       name: f.profile.name,
@@ -1979,6 +2095,7 @@ export class FightingGameEngine {
       hitCallout: f.hitCallout,
       guarding: f.guarding,
       rageReady: f.rageMeter >= 100,
+      finisherReady: this.isFinisherReady(f, opp),
       rageMeter: f.rageMeter,
       accentColor: f.profile.palette.primary,
     };
@@ -1996,8 +2113,8 @@ export class FightingGameEngine {
       isMatchOver: this.phase === 'matchEnd',
       paused: this.paused,
       hitFlash: this.hitFlash,
-      p1: this.toHudFighter(this.p1),
-      p2: this.toHudFighter(this.p2),
+      p1: this.toHudFighter(this.p1, this.p2),
+      p2: this.toHudFighter(this.p2, this.p1),
       playMode: this.playMode,
       stageId: this.currentStage.id,
       stageName: this.currentStage.name,
@@ -2008,6 +2125,8 @@ export class FightingGameEngine {
       matchXpCollected: this.matchXpCollected,
       matchItemsCollected: this.matchItemsCollected,
       matchThrowsLanded: this.matchThrowsLanded,
+      matchCountersLanded: this.matchCountersLanded,
+      matchFinishersLanded: this.matchFinishersLanded,
       pickupToast: this.pickupToast,
     });
   }

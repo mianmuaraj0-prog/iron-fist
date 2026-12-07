@@ -56,7 +56,7 @@ export const CommandListModal: React.FC<CommandListModalProps> = ({
               Move List &amp; Controls
             </h2>
             <p className="text-xs text-stone-400">
-              Tap W/S to 3D Sidestep · Hold Back or Shift to Guard · Press E at close range to Throw
+              Tap W/S to 3D Sidestep · Hold Back or Shift to Guard · R Counter Parry · H Finisher (Rage ≥80% or Opp HP ≤35%)
             </p>
           </div>
           <button
@@ -78,12 +78,14 @@ export const CommandListModal: React.FC<CommandListModalProps> = ({
           <div>
             <div className="font-semibold text-sky-400 mb-1">Player 1 Keys</div>
             <div>Move / Sidestep: A D / Tap W S · Jump: Space</div>
-            <div>Strikes: J (LP) · U (RP) · K (LK) · L (RK) · E (Throw) · I (Special)</div>
+            <div>Strikes: J (LP) · U (RP) · K (LK) · L (RK) · E (Throw)</div>
+            <div>Arts: R (Counter Parry) · I (Rage Special) · H (Finisher)</div>
           </div>
           <div>
             <div className="font-semibold text-rose-400 mb-1">Player 2 Keys (2P Versus)</div>
             <div>Move / Sidestep: Arrow Keys · Jump: Right Shift</div>
-            <div>Strikes: , (LP) · . (RP) · / (LK) · ; (RK) · ] (Throw) · &apos; (Special)</div>
+            <div>Strikes: , (LP) · . (RP) · / (LK) · ; (RK) · ] (Throw)</div>
+            <div>Arts: [ (Counter Parry) · &apos; (Special) · Num9 (Finisher)</div>
           </div>
         </div>
       </div>

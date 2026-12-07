@@ -214,8 +214,19 @@ export function createFighterTextures(
   fCtx.quadraticCurveTo(cx, cy + 60, cx + 24, cy + 57);
   fCtx.stroke();
 
-  if (style === 'karate' || style === 'capoeira' || style === 'muaythai') {
-    fCtx.fillStyle = 'rgba(20, 18, 22, 0.09)';
+  if (
+    style === 'karate' ||
+    style === 'capoeira' ||
+    style === 'muaythai' ||
+    style === 'cricketStriker' ||
+    style === 'paceBowler' ||
+    style === 'tangoPlaymaker' ||
+    style === 'pharaohStriker'
+  ) {
+    fCtx.fillStyle =
+      style === 'cricketStriker' || style === 'pharaohStriker'
+        ? 'rgba(20, 18, 22, 0.22)'
+        : 'rgba(20, 18, 22, 0.09)';
     fCtx.beginPath();
     fCtx.ellipse(cx, cy + 72, 68, 48, 0, 0, Math.PI);
     fCtx.fill();
@@ -224,8 +235,8 @@ export function createFighterTextures(
     fCtx.fillStyle = '#e5e7eb';
     fCtx.fillRect(cx - 22, cy + 4, 44, 10);
   }
-  if (style === 'muaythai') {
-    // Subtle warrior brow scar
+  if (style === 'muaythai' || style === 'dambeBrawler') {
+    // Subtle warrior brow accent
     fCtx.strokeStyle = 'rgba(120, 42, 32, 0.55)';
     fCtx.lineWidth = 3.2;
     fCtx.beginPath();
@@ -481,6 +492,57 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
     ctx.beginPath();
     ctx.arc(512, 512, 240, 0, Math.PI * 2);
     ctx.stroke();
+  } else if (stageId === 'cricketground') {
+    // Lush mowed cricket outfield + central pitch strip + crisp white crease lines
+    ctx.fillStyle = '#155e2e';
+    ctx.fillRect(0, 0, size, size);
+    const ringStep = 64;
+    for (let y = 0; y < size; y += ringStep) {
+      ctx.fillStyle = (y / ringStep) % 2 === 0 ? '#166534' : '#14532d';
+      ctx.fillRect(0, y, size, ringStep);
+    }
+    // Central manicured batting strip
+    ctx.fillStyle = '#a38d65';
+    ctx.fillRect(420, 160, 184, 704);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(428, 220, 168, 584);
+    ctx.beginPath();
+    ctx.moveTo(410, 290);
+    ctx.lineTo(614, 290);
+    ctx.moveTo(410, 734);
+    ctx.lineTo(614, 734);
+    ctx.stroke();
+    // Outer boundary ring
+    ctx.strokeStyle = 'rgba(59, 130, 246, 0.72)';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(512, 512, 392, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'stadium') {
+    // Lisbon Championship Turf — crisp checkered grass + white pitch circle
+    const sq = 128;
+    for (let y = 0; y < size; y += sq) {
+      for (let x = 0; x < size; x += sq) {
+        const even = ((x + y) / sq) % 2 === 0;
+        ctx.fillStyle = even ? '#15803d' : '#166534';
+        ctx.fillRect(x, y, sq, sq);
+      }
+    }
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(0, 512);
+    ctx.lineTo(size, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(512, 512, 220, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(512, 512, 390, 0, Math.PI * 2);
+    ctx.stroke();
   } else {
     // dojo — warm polished hinoki wood planks
     ctx.fillStyle = '#5c3a21';
@@ -513,6 +575,9 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
       }
       if (stageId === 'desert') {
         return Math.sin(u * 40 + Math.cos(v * 20)) * 0.08;
+      }
+      if (stageId === 'cricketground' || stageId === 'stadium') {
+        return (hash2D(Math.floor(u * 300), Math.floor(v * 300)) - 0.5) * 0.14;
       }
       const gx = Math.abs(((u * 8) % 1) - 0.5);
       const gy = Math.abs(((v * 8) % 1) - 0.5);

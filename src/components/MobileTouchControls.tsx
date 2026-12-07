@@ -9,16 +9,29 @@ export interface TouchMoveState {
 
 interface MobileTouchControlsProps {
   rageReady: boolean;
+  finisherReady: boolean;
   onMoveState: (state: TouchMoveState) => void;
   onJump: () => void;
   onSidestep: (dir: -1 | 1) => void;
   onAttackAction: (
-    action: 'lp' | 'rp' | 'lk' | 'rk' | 'special' | 'launcher' | 'sweep' | 'jump' | 'throw',
+    action:
+      | 'lp'
+      | 'rp'
+      | 'lk'
+      | 'rk'
+      | 'special'
+      | 'launcher'
+      | 'sweep'
+      | 'jump'
+      | 'throw'
+      | 'counter'
+      | 'finisher',
   ) => void;
 }
 
 export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
   rageReady,
+  finisherReady,
   onMoveState,
   onJump,
   onSidestep,
@@ -85,7 +98,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-end justify-between px-3 sm:px-6 pb-3 sm:pb-5 select-none touch-none">
       {/* Left Thumb Zone */}
-      <div className="pointer-events-auto flex items-end gap-2.5 sm:gap-3">
+      <div className="pointer-events-auto flex items-end gap-2 sm:gap-3">
         <div
           ref={stickRef}
           onPointerDown={(e) => {
@@ -177,9 +190,19 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
+              onAttackAction('counter');
+            }}
+            className="min-h-[38px] min-w-[66px] px-2 rounded-lg bg-[#101824]/90 border border-sky-400/55 active:bg-sky-400 active:text-stone-950 font-display font-bold text-[10px] text-sky-300 touch-none"
+          >
+            COUNTER
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
               onAttackAction('throw');
             }}
-            className="min-h-[40px] min-w-[64px] px-2.5 rounded-lg bg-[#191112]/88 border border-orange-400/55 active:bg-orange-500 active:text-stone-950 font-display font-bold text-[11px] text-orange-300 touch-none"
+            className="min-h-[38px] min-w-[66px] px-2 rounded-lg bg-[#191112]/88 border border-orange-400/55 active:bg-orange-500 active:text-stone-950 font-display font-bold text-[10px] text-orange-300 touch-none"
           >
             THROW
           </button>
@@ -189,7 +212,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
               e.preventDefault();
               onAttackAction('launcher');
             }}
-            className="min-h-[40px] min-w-[64px] px-2.5 rounded-lg bg-[#101420]/88 border border-amber-400/45 active:bg-amber-500 active:text-stone-950 font-display font-bold text-[11px] text-amber-300 touch-none"
+            className="min-h-[38px] min-w-[66px] px-2 rounded-lg bg-[#101420]/88 border border-amber-400/45 active:bg-amber-500 active:text-stone-950 font-display font-bold text-[10px] text-amber-300 touch-none"
           >
             LAUNCH
           </button>
@@ -199,7 +222,7 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
               e.preventDefault();
               onAttackAction('sweep');
             }}
-            className="min-h-[40px] min-w-[64px] px-2.5 rounded-lg bg-[#101420]/88 border border-white/20 active:bg-amber-500 active:text-stone-950 font-display font-bold text-[11px] text-stone-200 touch-none"
+            className="min-h-[38px] min-w-[66px] px-2 rounded-lg bg-[#101420]/88 border border-white/20 active:bg-amber-500 active:text-stone-950 font-display font-bold text-[10px] text-stone-200 touch-none"
           >
             SWEEP
           </button>
@@ -253,13 +276,28 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
               e.preventDefault();
               onAttackAction('special');
             }}
-            className={`col-span-2 min-h-[44px] rounded-full border-2 font-display font-bold text-xs tracking-wider uppercase active:scale-95 transition-all touch-none ${
+            className={`min-h-[42px] px-2 rounded-full border-2 font-display font-bold text-[11px] tracking-wider uppercase active:scale-95 transition-all touch-none ${
               rageReady
-                ? 'bg-gradient-to-r from-red-600 to-amber-500 border-amber-200 text-white shadow-[0_0_20px_rgba(245,158,11,0.55)]'
+                ? 'bg-gradient-to-r from-red-600 to-amber-500 border-amber-200 text-white shadow-[0_0_16px_rgba(245,158,11,0.5)]'
                 : 'bg-[#17121c]/90 border-rose-400/45 text-rose-200'
             }`}
           >
-            {rageReady ? 'RAGE ART' : 'SPECIAL'}
+            {rageReady ? 'RAGE' : 'SPEC'}
+          </button>
+
+          <button
+            type="button"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onAttackAction('finisher');
+            }}
+            className={`min-h-[42px] px-2 rounded-full border-2 font-display font-bold text-[11px] tracking-wider uppercase active:scale-95 transition-all touch-none ${
+              finisherReady
+                ? 'bg-gradient-to-r from-amber-400 via-orange-500 to-rose-600 border-white text-stone-950 shadow-[0_0_20px_rgba(251,191,36,0.7)]'
+                : 'bg-[#14141d]/90 border-amber-400/35 text-amber-200/75'
+            }`}
+          >
+            FINISH
           </button>
         </div>
       </div>
