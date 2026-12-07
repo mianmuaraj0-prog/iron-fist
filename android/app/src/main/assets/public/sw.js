@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
     "url": "index.html",
-    "revision": "ef5ae8aad2de60a697baa554ac77163f"
+    "revision": "a5c0b643048334cd333b3f3ecdd322a3"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
@@ -102,51 +102,51 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "43da4f8fca31a0014248b1ea7ab18d11"
   }, {
     "url": "src/assets/images/tournament_splash_bg_1796325025368.jpg",
-    "revision": "f8b124a8054ac26881d73ad3b62fa0e5"
+    "revision": "83be5e3b71c3579ecaa863ff0f4dd718"
   }, {
     "url": "src/assets/images/portrait_zayn_1796630768223.jpg",
-    "revision": "0f1bf9737b5f612aa54b47553b9e8e4d"
+    "revision": "f2b658f9aee757852cf158652a992f51"
   }, {
     "url": "src/assets/images/portrait_tiago_1796630767514.jpg",
-    "revision": "bb20609fda47cb9cee75b9e6c68d6adb"
+    "revision": "367ac58240aeaa49b108c1f1bbf5e0eb"
   }, {
     "url": "src/assets/images/portrait_tariq_1796630769430.jpg",
-    "revision": "829aedbe9169fcd1908155b2978686b4"
+    "revision": "abc48fcc329a0df70c3a461788a6c657"
   }, {
     "url": "src/assets/images/portrait_taehyun_1796325025848.jpg",
-    "revision": "84b5e6c4c73196717acaf8f4394d297f"
+    "revision": "444fccc47bbe2a006e8fbbcee691258a"
   }, {
     "url": "src/assets/images/portrait_santiago_1796630768932.jpg",
-    "revision": "cd6d51d861c489d95a68fc192ca524c2"
+    "revision": "748cd8cd0f75a23a43a6891a6e00d60d"
   }, {
     "url": "src/assets/images/portrait_renji_1796325025903.jpg",
-    "revision": "7f8246f4cba3a8aa203420e8f878a921"
+    "revision": "987219c9e741dffc3e16aed7b402c84e"
   }, {
     "url": "src/assets/images/portrait_mateus_1796325026523.jpg",
-    "revision": "d6e6e9e1dea853f52472c9e8a6286a70"
+    "revision": "f0c690ed05483347f7de4f06f4aa7e07"
   }, {
     "url": "src/assets/images/portrait_kwame_1796630768765.jpg",
-    "revision": "eb81ce364c59f8b34375006a45227732"
+    "revision": "e45cc95b7f4a4a0e35ac1ba31a7b3db0"
   }, {
     "url": "src/assets/images/portrait_kane_1796326740365.jpg",
-    "revision": "017c7101858c68c7a521b26ecc77f9ff"
+    "revision": "072a7b4db2596e0d653b2fa8295ae4c8"
   }, {
     "url": "src/assets/images/portrait_eltigre_1796325027008.jpg",
-    "revision": "6e820cf78ede2192072c72d986cb95fb"
+    "revision": "9ac2e305001643ffb7cb292b0fbbe08f"
   }, {
     "url": "src/assets/images/portrait_arjun_1796630766821.jpg",
-    "revision": "6b28bb11e2c6bf968025ef5fe28845ba"
+    "revision": "4f9d0aec120d616fe7488cff21a7e691"
   }, {
     "url": "src/assets/images/portrait_akane_1796326740621.jpg",
-    "revision": "bf9b0cac6983fdf17621344840ed46b2"
+    "revision": "a549ae0887caa4c134f64b8b90443705"
   }, {
     "url": "src/assets/images/iron_fist_icon_1796325025957.jpg",
     "revision": "0d685d544b1c51fd02cedb4168ca2840"
   }, {
-    "url": "assets/web-DyUtxDlN.js",
+    "url": "assets/web-sse7pxRn.js",
     "revision": null
   }, {
-    "url": "assets/web-BIU5Cjhn.js",
+    "url": "assets/web-Ul3CsmWA.js",
     "revision": null
   }, {
     "url": "assets/vendor-three-CiAb0S-c.js",
@@ -164,22 +164,22 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/rolldown-runtime-Dl_DZoUm.js",
     "revision": null
   }, {
-    "url": "assets/index-Cs2BBCuW.js",
+    "url": "assets/index-oVucwuJc.js",
     "revision": null
   }, {
     "url": "assets/index-BsyHTTwg.css",
     "revision": null
   }, {
-    "url": "assets/UpgradeDojoModal-C6t0FCjP.js",
+    "url": "assets/UpgradeDojoModal-ILBvMQBA.js",
     "revision": null
   }, {
-    "url": "assets/StoreModal-D4w4L_Iv.js",
+    "url": "assets/StoreModal-nXlKqzZa.js",
     "revision": null
   }, {
-    "url": "assets/SettingsModal-C_aEHfxN.js",
+    "url": "assets/SettingsModal-BxGeWMeN.js",
     "revision": null
   }, {
-    "url": "assets/RewardsAchievementsModal-dfQeBmWw.js",
+    "url": "assets/RewardsAchievementsModal-CYMZEmqg.js",
     "revision": null
   }, {
     "url": "assets/RewardedAdModal-OoluVWx2.js",
@@ -188,13 +188,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/PrivacyPolicyModal-CUqnbaQP.js",
     "revision": null
   }, {
-    "url": "assets/LuckyWheelModal-kzml1mD2.js",
+    "url": "assets/LuckyWheelModal-CM_uQ82u.js",
     "revision": null
   }, {
-    "url": "assets/LeaderboardModal-BWlne3Vw.js",
+    "url": "assets/LeaderboardModal-CVm2X14b.js",
     "revision": null
   }, {
-    "url": "assets/CommandListModal-CEcLpAh1.js",
+    "url": "assets/CommandListModal-B8EXM1Nb.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

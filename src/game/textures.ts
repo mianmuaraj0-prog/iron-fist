@@ -425,7 +425,7 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
   } else if (stageId === 'desert') {
     ctx.fillStyle = '#92542b';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 4200; i++) {
+    for (let i = 0; i < 1500; i++) {
       const px = hash2D(i, 3) * size;
       const py = hash2D(i, 7) * size;
       ctx.fillStyle = i % 2 === 0 ? 'rgba(254, 215, 170, 0.14)' : 'rgba(69, 26, 3, 0.16)';
@@ -574,7 +574,7 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
   albedoMap.anisotropy = cappedAniso;
 
   const normalMap = createNormalTexture(
-    256,
+    128,
     cappedAniso,
     (u, v) => {
       if (stageId === 'dojo') {

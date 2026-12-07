@@ -38,7 +38,7 @@ Enter the ring, master every command list, and claim the title of King of the Ir
 
 ---
 
-## 3. Feature Graphic Text (`public/playstore-feature-graphic-1024x500.png`)
+## 3. Feature Graphic Text (`store-assets/playstore-feature-graphic-1024x500.png`)
 - **Primary Headline:** `IRON FIST III`
 - **Subheadline:** `3D MARTIAL ARTS TOURNAMENT`
 - **Callout Tagline:** `REALISTIC 3D COMBAT · AIR JUGGLES · 3D SIDESTEPS`
@@ -97,5 +97,5 @@ Because this cloud workspace does not include the Android SDK (`ANDROID_HOME`) o
    Or run `bash scripts/build-android-release.sh`.
 5. **Upload to Google Play Console:**
    - Upload `android/app/build/outputs/bundle/release/app-release.aab` to Play Console.
-   - Upload `public/playstore-icon-512x512.png` (App Icon) and `public/playstore-feature-graphic-1024x500.png` (Feature Graphic).
+   - Upload `store-assets/playstore-icon-512x512.png` (App Icon) and `store-assets/playstore-feature-graphic-1024x500.png` (Feature Graphic).
    - Host `public/privacy-policy.html` on your public site URL and paste that URL into Play Console's App Content → Privacy Policy form.

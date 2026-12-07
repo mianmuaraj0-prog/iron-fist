@@ -1,0 +1,15 @@
+node_modules
+dist
+dev-dist
+android
+store-assets
+scripts
+.aistudio
+*.md
+*.test.ts
+firestore.rules
+firebase-blueprint.json
+capacitor.config.ts
+.env
+.env.*
+!.env.example

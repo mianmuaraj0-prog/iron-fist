@@ -146,7 +146,7 @@ class ArcadeSoundEngine {
 
     if (!this.noiseBuffer) {
       const sampleRate = this.ctx.sampleRate;
-      const length = Math.floor(sampleRate * 0.9);
+      const length = Math.floor(sampleRate * 0.5);
       const buffer = this.ctx.createBuffer(1, length, sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < length; i++) {
@@ -561,7 +561,7 @@ class ArcadeSoundEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.noiseBuffer || !this.sfxGain || this.muted) return;
     const now = ctx.currentTime;
-    const dur = intensity === 'roar' ? 0.85 : 0.48;
+    const dur = intensity === 'roar' ? 0.48 : 0.36;
 
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
