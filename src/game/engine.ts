@@ -251,7 +251,6 @@ export class FightingGameEngine {
   private touchCrouch = false;
   private touchGuard = false;
 
-  private qualityPreset: GraphicsQuality = 'auto';
   private resolvedQuality: 'low' | 'medium' | 'high' = 'high';
   private useComposer = true;
 
@@ -440,7 +439,6 @@ export class FightingGameEngine {
   }
 
   public setGraphicsQuality(preset: GraphicsQuality) {
-    this.qualityPreset = preset;
     const tier = this.resolveQualityTier(preset);
     this.resolvedQuality = tier;
 

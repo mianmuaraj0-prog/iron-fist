@@ -93,7 +93,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
     "url": "index.html",
-    "revision": "a5c0b643048334cd333b3f3ecdd322a3"
+    "revision": "440cd15480f7be69b67fdf5cf0243cf6"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
@@ -143,10 +143,10 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "src/assets/images/iron_fist_icon_1796325025957.jpg",
     "revision": "0d685d544b1c51fd02cedb4168ca2840"
   }, {
-    "url": "assets/web-sse7pxRn.js",
+    "url": "assets/web-sCl68HCP.js",
     "revision": null
   }, {
-    "url": "assets/web-Ul3CsmWA.js",
+    "url": "assets/web-C0QbqiJX.js",
     "revision": null
   }, {
     "url": "assets/vendor-three-CiAb0S-c.js",
@@ -164,22 +164,25 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/rolldown-runtime-Dl_DZoUm.js",
     "revision": null
   }, {
-    "url": "assets/index-oVucwuJc.js",
+    "url": "assets/index-CagJRwpe.js",
     "revision": null
   }, {
     "url": "assets/index-BsyHTTwg.css",
     "revision": null
   }, {
-    "url": "assets/UpgradeDojoModal-ILBvMQBA.js",
+    "url": "assets/engine-CE7DvtUb.js",
     "revision": null
   }, {
-    "url": "assets/StoreModal-nXlKqzZa.js",
+    "url": "assets/UpgradeDojoModal-D177JGhn.js",
     "revision": null
   }, {
-    "url": "assets/SettingsModal-BxGeWMeN.js",
+    "url": "assets/StoreModal-DRhlM-Op.js",
     "revision": null
   }, {
-    "url": "assets/RewardsAchievementsModal-CYMZEmqg.js",
+    "url": "assets/SettingsModal-CBJ4DzcO.js",
+    "revision": null
+  }, {
+    "url": "assets/RewardsAchievementsModal-DJzgBtrV.js",
     "revision": null
   }, {
     "url": "assets/RewardedAdModal-OoluVWx2.js",
@@ -188,13 +191,19 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/PrivacyPolicyModal-CUqnbaQP.js",
     "revision": null
   }, {
-    "url": "assets/LuckyWheelModal-CM_uQ82u.js",
+    "url": "assets/LuckyWheelModal-tYi0FMVh.js",
     "revision": null
   }, {
-    "url": "assets/LeaderboardModal-CVm2X14b.js",
+    "url": "assets/LeaderboardModal-Bdbs7E85.js",
     "revision": null
   }, {
-    "url": "assets/CommandListModal-B8EXM1Nb.js",
+    "url": "assets/FighterHUD-CW-9ZMLl.js",
+    "revision": null
+  }, {
+    "url": "assets/CommandListModal-G8HaY2UA.js",
+    "revision": null
+  }, {
+    "url": "assets/CharacterSelect-DH3i6gmO.js",
     "revision": null
   }, {
     "url": "apple-touch-icon.png",

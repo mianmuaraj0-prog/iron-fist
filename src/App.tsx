@@ -3,11 +3,15 @@ import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar } from '@capacitor/status-bar';
 import { WifiOff } from 'lucide-react';
-import { CharacterSelect } from './components/CharacterSelect';
-import { FighterHUD } from './components/FighterHUD';
 import { SplashScreenOverlay } from './components/SplashScreenOverlay';
 import { TitleScreen } from './components/TitleScreen';
 
+const CharacterSelect = lazy(() =>
+  import('./components/CharacterSelect').then((m) => ({ default: m.CharacterSelect })),
+);
+const FighterHUD = lazy(() =>
+  import('./components/FighterHUD').then((m) => ({ default: m.FighterHUD })),
+);
 const CommandListModal = lazy(() =>
   import('./components/CommandListModal').then((m) => ({ default: m.CommandListModal })),
 );
@@ -40,7 +44,7 @@ const UpgradeDojoModal = lazy(() =>
 import { auth } from './firebase';
 import { adMobService } from './game/admob';
 import { CosmeticSlot } from './game/catalog';
-import {
+import type {
   BattleHudSnapshot,
   Difficulty,
   FightingGameEngine,
@@ -168,6 +172,8 @@ export default function App() {
   saveDataRef.current = saveData;
 
   const [screen, setScreen] = useState<GameScreenMode>('title');
+  const screenRef = useRef<GameScreenMode>(screen);
+  screenRef.current = screen;
   const [playMode, setPlayMode] = useState<PlayMode>('arcade');
   const [difficulty, setDifficulty] = useState<Difficulty>(() => loadSaveData().settings.difficulty);
   const [p1Id, setP1Id] = useState<string>(() => loadSaveData().settings.lastP1Id);
@@ -229,24 +235,10 @@ export default function App() {
   useEffect(() => {
     const mount = canvasMountRef.current;
     if (!mount) return;
-    const engine = new FightingGameEngine(
-      mount,
-      (snapshot) => setHud(snapshot),
-      (lost) => setContextLost(lost),
-    );
-    engineRef.current = engine;
+    let cancelled = false;
+    let localEngine: FightingGameEngine | null = null;
 
     const initial = loadSaveData();
-    engine.setGraphicsQuality(initial.settings.graphicsQuality);
-    engine.setStage(initial.settings.lastStageId);
-    engine.setFighters(
-      initial.settings.lastP1Id,
-      initial.settings.lastP2Id,
-      getEquippedCosmetics(initial.progress, initial.settings.lastP1Id),
-      getEquippedCosmetics(initial.progress, initial.settings.lastP2Id),
-      computeFighterCombatStats(initial.progress, initial.settings.lastP1Id),
-    );
-
     soundEngine.setMuted(initial.settings.muted);
     soundEngine.setSfxVolume(initial.settings.sfxVolume);
     soundEngine.setMusicVolume(initial.settings.musicVolume);
@@ -259,8 +251,32 @@ export default function App() {
       StatusBar.hide().catch(() => {});
     }
 
+    import('./game/engine').then(({ FightingGameEngine: EngineCtor }) => {
+      if (cancelled || !canvasMountRef.current) return;
+      const engine = new EngineCtor(
+        canvasMountRef.current,
+        (snapshot) => setHud(snapshot),
+        (lost) => setContextLost(lost),
+      );
+      localEngine = engine;
+      engineRef.current = engine;
+
+      const latest = saveDataRef.current;
+      engine.setScreenMode(screenRef.current);
+      engine.setGraphicsQuality(latest.settings.graphicsQuality);
+      engine.setStage(latest.settings.lastStageId);
+      engine.setFighters(
+        latest.settings.lastP1Id,
+        latest.settings.lastP2Id,
+        getEquippedCosmetics(latest.progress, latest.settings.lastP1Id),
+        getEquippedCosmetics(latest.progress, latest.settings.lastP2Id),
+        computeFighterCombatStats(latest.progress, latest.settings.lastP1Id),
+      );
+    });
+
     return () => {
-      engine.dispose();
+      cancelled = true;
+      localEngine?.dispose();
       engineRef.current = null;
       soundEngine.setMusicTrack('none');
     };
@@ -937,83 +953,82 @@ export default function App() {
         />
       )}
 
-      {screen === 'select' && (
-        <CharacterSelect
-          playMode={playMode}
-          difficulty={difficulty}
-          onChangeDifficulty={(d) => {
-            soundEngine.playMenuMove();
-            setDifficulty(d);
-            updateSettings({ difficulty: d });
-          }}
-          p1Id={p1Id}
-          p2Id={p2Id}
-          stageId={stageId}
-          tournamentId={tournamentId}
-          progress={saveData.progress}
-          rageBoostCharges={saveData.progress.rageBoostCharges}
-          useRageBoost={useRageBoost}
-          onToggleRageBoost={handleToggleRageBoost}
-          onSelectP1={handleSelectP1}
-          onSelectP2={handleSelectP2}
-          onSelectStage={handleSelectStage}
-          onSelectTournament={handleSelectTournament}
-          onOpenStore={() => {
-            soundEngine.unlock();
-            soundEngine.playMenuConfirm();
-            setShowStore(true);
-          }}
-          onOpenUpgrades={() => {
-            soundEngine.unlock();
-            soundEngine.playMenuConfirm();
-            setShowUpgrades(true);
-          }}
-          onBack={handleBackToTitle}
-          onStartFight={handleStartFight}
-          isNativeAndroid={isNativeAndroid}
-        />
-      )}
-
-      {screen === 'playing' && (
-        <FighterHUD
-          hud={hud}
-          muted={saveData.settings.muted}
-          showPad={showPad}
-          showTouchControls={showTouchControls}
-          showFps={saveData.settings.showFps}
-          earnedCoinsThisMatch={earnedCoinsThisMatch}
-          earnedGemsThisMatch={earnedGemsThisMatch}
-          earnedPointsThisMatch={earnedPointsThisMatch}
-          earnedXpThisMatch={earnedXpThisMatch}
-          levelsGainedThisMatch={levelsGainedThisMatch}
-          tournamentStep={tournamentStep}
-          tournamentTotalSteps={tournamentTotalSteps}
-          doubleRewardClaimed={doubleRewardClaimed}
-          onTogglePad={() => setShowPad((p) => !p)}
-          onToggleMute={() => updateSettings({ muted: !saveData.settings.muted })}
-          onTogglePause={() => engineRef.current?.setPaused(!hud.paused)}
-          onOpenMoves={() => {
-            setShowMoves(true);
-            engineRef.current?.setPaused(true);
-          }}
-          onOpenSettings={() => {
-            setShowSettings(true);
-            engineRef.current?.setPaused(true);
-          }}
-          onRematch={handleRematch}
-          onNextTournamentMatch={handleNextTournamentMatch}
-          onDoubleRewardAd={handleDoubleRewardAd}
-          onCharacterSelect={handleGoToSelect}
-          onQuitTitle={handleBackToTitle}
-          onTouchMoveState={(state) =>
-            engineRef.current?.setTouchMoveState(state.moveX, state.crouch, state.guard)
-          }
-          onTouchSidestep={(dir) => engineRef.current?.triggerTouchSidestep(dir)}
-          onTouchAction={(act) => engineRef.current?.triggerTouchAction(1, act)}
-        />
-      )}
-
       <Suspense fallback={null}>
+        {screen === 'select' && (
+          <CharacterSelect
+            playMode={playMode}
+            difficulty={difficulty}
+            onChangeDifficulty={(d) => {
+              soundEngine.playMenuMove();
+              setDifficulty(d);
+              updateSettings({ difficulty: d });
+            }}
+            p1Id={p1Id}
+            p2Id={p2Id}
+            stageId={stageId}
+            tournamentId={tournamentId}
+            progress={saveData.progress}
+            rageBoostCharges={saveData.progress.rageBoostCharges}
+            useRageBoost={useRageBoost}
+            onToggleRageBoost={handleToggleRageBoost}
+            onSelectP1={handleSelectP1}
+            onSelectP2={handleSelectP2}
+            onSelectStage={handleSelectStage}
+            onSelectTournament={handleSelectTournament}
+            onOpenStore={() => {
+              soundEngine.unlock();
+              soundEngine.playMenuConfirm();
+              setShowStore(true);
+            }}
+            onOpenUpgrades={() => {
+              soundEngine.unlock();
+              soundEngine.playMenuConfirm();
+              setShowUpgrades(true);
+            }}
+            onBack={handleBackToTitle}
+            onStartFight={handleStartFight}
+            isNativeAndroid={isNativeAndroid}
+          />
+        )}
+
+        {screen === 'playing' && (
+          <FighterHUD
+            hud={hud}
+            muted={saveData.settings.muted}
+            showPad={showPad}
+            showTouchControls={showTouchControls}
+            showFps={saveData.settings.showFps}
+            earnedCoinsThisMatch={earnedCoinsThisMatch}
+            earnedGemsThisMatch={earnedGemsThisMatch}
+            earnedPointsThisMatch={earnedPointsThisMatch}
+            earnedXpThisMatch={earnedXpThisMatch}
+            levelsGainedThisMatch={levelsGainedThisMatch}
+            tournamentStep={tournamentStep}
+            tournamentTotalSteps={tournamentTotalSteps}
+            doubleRewardClaimed={doubleRewardClaimed}
+            onTogglePad={() => setShowPad((p) => !p)}
+            onToggleMute={() => updateSettings({ muted: !saveData.settings.muted })}
+            onTogglePause={() => engineRef.current?.setPaused(!hud.paused)}
+            onOpenMoves={() => {
+              setShowMoves(true);
+              engineRef.current?.setPaused(true);
+            }}
+            onOpenSettings={() => {
+              setShowSettings(true);
+              engineRef.current?.setPaused(true);
+            }}
+            onRematch={handleRematch}
+            onNextTournamentMatch={handleNextTournamentMatch}
+            onDoubleRewardAd={handleDoubleRewardAd}
+            onCharacterSelect={handleGoToSelect}
+            onQuitTitle={handleBackToTitle}
+            onTouchMoveState={(state) =>
+              engineRef.current?.setTouchMoveState(state.moveX, state.crouch, state.guard)
+            }
+            onTouchSidestep={(dir) => engineRef.current?.triggerTouchSidestep(dir)}
+            onTouchAction={(act) => engineRef.current?.triggerTouchAction(1, act)}
+          />
+        )}
         {showStore && (
           <StoreModal
             progress={saveData.progress}
