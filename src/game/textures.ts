@@ -71,11 +71,14 @@ export function createFighterTextures(
   maxAnisotropy: number,
   hairOverrideHex?: string,
 ): FighterTextureSet {
-  // 1. Skin Albedo with natural muscle shading
+  const cappedAniso = Math.min(maxAnisotropy, 4);
+
+  // 1. Skin Albedo with natural muscle shading (256x256 scaled from 512 coords)
   const skinCanvas = document.createElement('canvas');
-  skinCanvas.width = 512;
-  skinCanvas.height = 512;
+  skinCanvas.width = 256;
+  skinCanvas.height = 256;
   const sCtx = skinCanvas.getContext('2d')!;
+  sCtx.scale(0.5, 0.5);
   sCtx.fillStyle = skinHex;
   sCtx.fillRect(0, 0, 512, 512);
 
@@ -92,7 +95,7 @@ export function createFighterTextures(
   sCtx.fillRect(0, 0, 512, 512);
 
   sCtx.globalAlpha = 0.05;
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 800; i++) {
     const px = hash2D(i, 1) * 512;
     const py = hash2D(i, 2) * 512;
     sCtx.fillStyle = i % 2 === 0 ? '#000000' : '#ffffff';
@@ -102,22 +105,23 @@ export function createFighterTextures(
 
   const skinMap = new THREE.CanvasTexture(skinCanvas);
   skinMap.colorSpace = THREE.SRGBColorSpace;
-  skinMap.anisotropy = maxAnisotropy;
+  skinMap.anisotropy = cappedAniso;
 
-  // 2. Skin Normal Map
+  // 2. Skin Normal Map (128x128 lightweight)
   const skinNormalMap = createNormalTexture(
-    256,
-    maxAnisotropy,
+    128,
+    cappedAniso,
     (u, v) => Math.sin(u * 140) * Math.cos(v * 140) * 0.04 + Math.sin(u * 38) * 0.03,
     1.1,
     1,
   );
 
-  // 3. Detailed Realistic Face Map
+  // 3. Detailed Realistic Face Map (512x256 scaled from 1024x512 coords)
   const faceCanvas = document.createElement('canvas');
-  faceCanvas.width = 1024;
-  faceCanvas.height = 512;
+  faceCanvas.width = 512;
+  faceCanvas.height = 256;
   const fCtx = faceCanvas.getContext('2d')!;
+  fCtx.scale(0.5, 0.5);
   fCtx.fillStyle = skinHex;
   fCtx.fillRect(0, 0, 1024, 512);
 
@@ -253,13 +257,14 @@ export function createFighterTextures(
 
   const faceMap = new THREE.CanvasTexture(faceCanvas);
   faceMap.colorSpace = THREE.SRGBColorSpace;
-  faceMap.anisotropy = maxAnisotropy;
+  faceMap.anisotropy = cappedAniso;
 
-  // 4. Woven Martial Arts Fabric
+  // 4. Woven Martial Arts Fabric (256x256 scaled from 512 coords)
   const fabCanvas = document.createElement('canvas');
-  fabCanvas.width = 512;
-  fabCanvas.height = 512;
+  fabCanvas.width = 256;
+  fabCanvas.height = 256;
   const fabCtx = fabCanvas.getContext('2d')!;
+  fabCtx.scale(0.5, 0.5);
   fabCtx.fillStyle = topHex;
   fabCtx.fillRect(0, 0, 512, 512);
 
@@ -288,32 +293,33 @@ export function createFighterTextures(
   fabricMap.wrapS = THREE.RepeatWrapping;
   fabricMap.wrapT = THREE.RepeatWrapping;
   fabricMap.repeat.set(3, 3);
-  fabricMap.anisotropy = maxAnisotropy;
+  fabricMap.anisotropy = cappedAniso;
 
   const fabricNormalMap = createNormalTexture(
-    256,
-    maxAnisotropy,
+    128,
+    cappedAniso,
     (u, v) => Math.sin(u * 96 * Math.PI) * Math.sin(v * 96 * Math.PI) * 0.14,
     2.4,
     4,
   );
 
-  // 5. Leather Gloves Texture
+  // 5. Leather Gloves Texture (128x128 scaled from 256 coords)
   const lthCanvas = document.createElement('canvas');
-  lthCanvas.width = 256;
-  lthCanvas.height = 256;
+  lthCanvas.width = 128;
+  lthCanvas.height = 128;
   const lCtx = lthCanvas.getContext('2d')!;
+  lCtx.scale(0.5, 0.5);
   lCtx.fillStyle = glovesHex;
   lCtx.fillRect(0, 0, 256, 256);
   lCtx.globalAlpha = 0.08;
-  for (let i = 0; i < 1600; i++) {
+  for (let i = 0; i < 600; i++) {
     lCtx.fillStyle = i % 2 === 0 ? '#ffffff' : '#000000';
     lCtx.fillRect(hash2D(i, 4) * 256, hash2D(i, 9) * 256, 3, 2);
   }
   lCtx.globalAlpha = 1;
   const leatherMap = new THREE.CanvasTexture(lthCanvas);
   leatherMap.colorSpace = THREE.SRGBColorSpace;
-  leatherMap.anisotropy = maxAnisotropy;
+  leatherMap.anisotropy = cappedAniso;
 
   return {
     skinMap,
@@ -334,11 +340,13 @@ export function createFighterTextures(
 }
 
 export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
+  const cappedAniso = Math.min(maxAnisotropy, 4);
   const size = 1024;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = 512;
+  canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(0.5, 0.5);
 
   if (stageId === 'temple') {
     ctx.fillStyle = '#242936';
@@ -563,11 +571,11 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
 
   const albedoMap = new THREE.CanvasTexture(canvas);
   albedoMap.colorSpace = THREE.SRGBColorSpace;
-  albedoMap.anisotropy = maxAnisotropy;
+  albedoMap.anisotropy = cappedAniso;
 
   const normalMap = createNormalTexture(
-    512,
-    maxAnisotropy,
+    256,
+    cappedAniso,
     (u, v) => {
       if (stageId === 'dojo') {
         const seam = Math.abs(((v * 16) % 1) - 0.5) > 0.47 ? -0.3 : 0;

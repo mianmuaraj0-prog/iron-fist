@@ -58,7 +58,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
 
 function createSculptedLathe(
   radii: Array<[number, number]>,
-  radialSegs = 28,
+  radialSegs = 16,
   scaleX = 1,
   scaleZ = 1,
 ): THREE.LatheGeometry {
@@ -83,7 +83,7 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
       [0.09 * bulk, 0.51],
       [0.01, 0.53],
     ],
-    32,
+    18,
     1.22,
     0.76,
   );
@@ -105,7 +105,7 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
 }
 
 function createSculptedHeadGeometry(): THREE.SphereGeometry {
-  const geo = new THREE.SphereGeometry(0.128, 32, 24, -Math.PI / 2, Math.PI * 2);
+  const geo = new THREE.SphereGeometry(0.128, 18, 14, -Math.PI / 2, Math.PI * 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
@@ -142,7 +142,7 @@ function createTrailMesh(
   colorHex: string,
   radius = 0.42,
 ): THREE.Mesh {
-  const geo = trackGeo(new THREE.RingGeometry(radius * 0.58, radius, 20, 1, 0, Math.PI * 0.95));
+  const geo = trackGeo(new THREE.RingGeometry(radius * 0.58, radius, 12, 1, 0, Math.PI * 0.95));
   const mat = trackMat(
     new THREE.MeshBasicMaterial({
       color: colorHex,
@@ -303,26 +303,22 @@ export function buildFighterRig(
   );
 
   const skinMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       map: texSet.skinMap,
       normalMap: texSet.skinNormalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.48,
-      metalness: 0.02,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.42,
+      roughness: 0.46,
+      metalness: 0.04,
     }),
   );
 
   const faceMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       map: texSet.faceMap,
       normalMap: texSet.skinNormalMap,
       normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.46,
-      metalness: 0.02,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.45,
+      roughness: 0.44,
+      metalness: 0.04,
     }),
   );
 
@@ -335,38 +331,32 @@ export function buildFighterRig(
   );
 
   const topMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       map: texSet.fabricMap,
       normalMap: texSet.fabricNormalMap,
       normalScale: new THREE.Vector2(0.75, 0.75),
-      roughness: outfitStyle === 'gold_champion' ? 0.45 : 0.82,
-      metalness: outfitStyle === 'gold_champion' ? 0.35 : 0.04,
-      sheen: 0.45,
-      sheenRoughness: 0.72,
-      sheenColor: new THREE.Color('#ffffff'),
+      roughness: outfitStyle === 'gold_champion' ? 0.42 : 0.76,
+      metalness: outfitStyle === 'gold_champion' ? 0.38 : 0.06,
     }),
   );
 
   const pantsMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: pantsColor,
       normalMap: texSet.fabricNormalMap,
       normalScale: new THREE.Vector2(0.7, 0.7),
-      roughness: 0.84,
-      metalness: 0.04,
-      sheen: 0.35,
-      sheenRoughness: 0.75,
+      roughness: 0.78,
+      metalness: 0.06,
     }),
   );
 
   const trimMat = trackMat(
-    new THREE.MeshPhysicalMaterial({
+    new THREE.MeshStandardMaterial({
       color: trimColor,
       normalMap: texSet.fabricNormalMap,
       normalScale: new THREE.Vector2(0.5, 0.5),
-      roughness: 0.42,
-      metalness: 0.2,
-      sheen: 0.4,
+      roughness: 0.4,
+      metalness: 0.24,
     }),
   );
 
@@ -416,7 +406,7 @@ export function buildFighterRig(
   root.add(contactShadow);
 
   const rageGlowRing = new THREE.Mesh(
-    trackGeo(new THREE.RingGeometry(0.62, 0.72, 40)),
+    trackGeo(new THREE.RingGeometry(0.62, 0.72, 24)),
     trackMat(
       new THREE.MeshBasicMaterial({
         color: vfxAuraColorHex,
@@ -461,7 +451,7 @@ export function buildFighterRig(
           [0.145 * bulk, 0.1],
           [0.01, 0.11],
         ],
-        28,
+        16,
         1.18,
         0.82,
       ),
@@ -473,7 +463,7 @@ export function buildFighterRig(
   hips.add(pelvisMesh);
 
   const beltTorus = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.155 * bulk, 0.026, 12, 28)),
+    trackGeo(new THREE.TorusGeometry(0.155 * bulk, 0.026, 8, 18)),
     accStyle === 'champion_belt' ? metalAccentMat : trimMat,
   );
   beltTorus.rotation.x = Math.PI / 2;
@@ -484,7 +474,7 @@ export function buildFighterRig(
 
   if (accStyle === 'champion_belt') {
     const champPlate = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.036, 24)),
+      trackGeo(new THREE.CylinderGeometry(0.085, 0.085, 0.036, 14)),
       metalAccentMat,
     );
     champPlate.rotation.x = Math.PI / 2;
@@ -533,7 +523,7 @@ export function buildFighterRig(
         new THREE.Vector3(side * 0.12, 0.02, 0.14),
       ]);
       const lapel = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(lapelCurve, 14, 0.042, 10, false)),
+        trackGeo(new THREE.TubeGeometry(lapelCurve, 10, 0.042, 7, false)),
         topMat,
       );
       lapel.scale.set(1.4, 1, 0.6);
@@ -551,7 +541,7 @@ export function buildFighterRig(
             [0.16 * bulk, 0.48],
             [0.01, 0.5],
           ],
-          24,
+          16,
           1.22,
           0.76,
         ),
@@ -569,7 +559,7 @@ export function buildFighterRig(
       new THREE.Vector3(0.09, 0.48, 0.05),
     ]);
     const collar = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(collarCurve, 16, 0.022, 10, false)),
+      trackGeo(new THREE.TubeGeometry(collarCurve, 10, 0.022, 7, false)),
       trimMat,
     );
     torso.add(collar);
@@ -582,7 +572,7 @@ export function buildFighterRig(
       new THREE.Vector3(-0.12, 0.04, -0.13),
     ]);
     const strap = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(strapCurve, 20, 0.035, 10, false)),
+      trackGeo(new THREE.TubeGeometry(strapCurve, 12, 0.035, 7, false)),
       trimMat,
     );
     strap.scale.set(1.2, 1, 0.7);
@@ -591,7 +581,7 @@ export function buildFighterRig(
   } else if (profile.style === 'muaythai' || profile.style === 'dambeBrawler') {
     // Chest sash band
     const sash = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.185 * bulk, 0.016, 10, 28)),
+      trackGeo(new THREE.TorusGeometry(0.185 * bulk, 0.016, 7, 18)),
       trimMat,
     );
     sash.rotation.set(Math.PI / 2.2, 0.45, 0);
@@ -606,7 +596,7 @@ export function buildFighterRig(
   ) {
     // Athletic international striker collar + shoulder stripe trim
     const collar = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.105 * bulk, 0.016, 10, 24)),
+      trackGeo(new THREE.TorusGeometry(0.105 * bulk, 0.016, 7, 16)),
       trimMat,
     );
     collar.rotation.x = Math.PI / 2 - 0.14;
@@ -630,7 +620,7 @@ export function buildFighterRig(
       }),
     );
     const neckRing = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.115 * bulk, 0.026, 10, 24)),
+      trackGeo(new THREE.TorusGeometry(0.115 * bulk, 0.026, 7, 16)),
       scarfMat,
     );
     neckRing.rotation.x = Math.PI / 2;
@@ -643,14 +633,14 @@ export function buildFighterRig(
       new THREE.Vector3(0.14, 0.14, -0.34),
     ]);
     const scarfTail = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(trailCurve, 12, 0.026, 8, false)),
+      trackGeo(new THREE.TubeGeometry(trailCurve, 8, 0.026, 6, false)),
       scarfMat,
     );
     scarfTail.castShadow = true;
     torso.add(scarfTail);
   } else if (accStyle === 'katana_scabbard') {
     const scabbard = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.022, 0.018, 0.88, 12)),
+      trackGeo(new THREE.CylinderGeometry(0.022, 0.018, 0.88, 10)),
       pantsMat,
     );
     scabbard.position.set(-0.04, 0.3, -0.145 * bulk);
@@ -659,7 +649,7 @@ export function buildFighterRig(
     torso.add(scabbard);
 
     const hilt = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 12)),
+      trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.22, 10)),
       metalAccentMat,
     );
     hilt.position.set(0.24, 0.68, -0.145 * bulk);
@@ -674,7 +664,7 @@ export function buildFighterRig(
         blending: THREE.AdditiveBlending,
       }),
     );
-    const halo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.28, 0.014, 12, 36)), haloMat);
+    const halo = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.28, 0.014, 8, 22)), haloMat);
     halo.position.set(0, 0.38, -0.19 * bulk);
     torso.add(halo);
   }
@@ -692,7 +682,7 @@ export function buildFighterRig(
           [0.056 * bulk, 0.055],
           [0.058 * bulk, 0.1],
         ],
-        20,
+        12,
       ),
     ),
     skinMat,
@@ -710,7 +700,7 @@ export function buildFighterRig(
   head.add(cranium);
 
   const nose = new THREE.Mesh(
-    trackGeo(new THREE.CapsuleGeometry(0.012, 0.028, 6, 10)),
+    trackGeo(new THREE.CapsuleGeometry(0.012, 0.028, 4, 8)),
     profile.style === 'lucha' && maskStyle === 'none' ? metalAccentMat : skinMat,
   );
   nose.position.set(0, 0.175, 0.125);
@@ -719,7 +709,7 @@ export function buildFighterRig(
 
   [-1, 1].forEach((side) => {
     const ear = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.024, 12, 10)),
+      trackGeo(new THREE.SphereGeometry(0.024, 8, 8)),
       skinMat,
     );
     ear.scale.set(0.45, 1.15, 0.75);
@@ -730,7 +720,7 @@ export function buildFighterRig(
   // Hair Mesh (Equipped Cosmetic OR Character Default)
   const addHairCap = () => {
     const hairCap = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.126, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      trackGeo(new THREE.SphereGeometry(0.126, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56)),
       hairMat,
     );
     hairCap.scale.set(0.92, 1.12, 1.02);
@@ -747,21 +737,21 @@ export function buildFighterRig(
         new THREE.Vector3(0, 0.365 - i * 0.008, 0.06 - i * 0.042),
       ]);
       const fin = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(finCurve, 8, 0.024, 8, false)),
+        trackGeo(new THREE.TubeGeometry(finCurve, 6, 0.024, 6, false)),
         hairMat,
       );
       head.add(fin);
     }
   } else if (hairStyle === 'samurai_topknot') {
     addHairCap();
-    const knot = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.032, 0.065, 8, 12)), hairMat);
+    const knot = new THREE.Mesh(trackGeo(new THREE.CapsuleGeometry(0.032, 0.065, 5, 8)), hairMat);
     knot.position.set(0, 0.34, -0.06);
     knot.rotation.x = -0.65;
     head.add(knot);
   } else if (hairStyle === 'crimson_ponytail') {
     addHairCap();
     const tie = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.03, 0.009, 8, 16)),
+      trackGeo(new THREE.TorusGeometry(0.03, 0.009, 6, 12)),
       trimMat,
     );
     tie.position.set(0, 0.275, -0.115);
@@ -773,7 +763,7 @@ export function buildFighterRig(
       new THREE.Vector3(0, 0.08, -0.26),
     ]);
     const tail = new THREE.Mesh(
-      trackGeo(new THREE.TubeGeometry(tailCurve, 12, 0.032, 8, false)),
+      trackGeo(new THREE.TubeGeometry(tailCurve, 8, 0.032, 6, false)),
       hairMat,
     );
     tail.castShadow = true;
@@ -789,7 +779,7 @@ export function buildFighterRig(
           new THREE.Vector3(i * 0.042, 0.29, -0.13),
         ]);
         const lock = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(lockCurve, 10, 0.024, 8, false)),
+          trackGeo(new THREE.TubeGeometry(lockCurve, 7, 0.024, 6, false)),
           hairMat,
         );
         lock.castShadow = true;
@@ -798,7 +788,7 @@ export function buildFighterRig(
     } else if (profile.style === 'taekwondo') {
       addHairCap();
       const band = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.118, 0.016, 10, 28)),
+        trackGeo(new THREE.TorusGeometry(0.118, 0.016, 7, 18)),
         trimMat,
       );
       band.rotation.x = Math.PI / 2 - 0.12;
@@ -814,7 +804,7 @@ export function buildFighterRig(
           new THREE.Vector3(i * 0.038, 0.09, -0.17),
         ]);
         const dread = new THREE.Mesh(
-          trackGeo(new THREE.TubeGeometry(dreadCurve, 10, 0.015, 7, false)),
+          trackGeo(new THREE.TubeGeometry(dreadCurve, 7, 0.015, 6, false)),
           hairMat,
         );
         head.add(dread);
@@ -827,12 +817,12 @@ export function buildFighterRig(
         new THREE.Vector3(0, 0.07, -0.25),
       ]);
       const pony = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(tailCurve, 12, 0.03, 8, false)),
+        trackGeo(new THREE.TubeGeometry(tailCurve, 8, 0.03, 6, false)),
         hairMat,
       );
       head.add(pony);
       const ribbon = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.032, 0.01, 8, 16)),
+        trackGeo(new THREE.TorusGeometry(0.032, 0.01, 6, 12)),
         trimMat,
       );
       ribbon.position.set(0, 0.29, -0.1);
@@ -845,7 +835,7 @@ export function buildFighterRig(
       // Sculpted athletic fade ridge
       for (let i = -2; i <= 2; i++) {
         const crest = new THREE.Mesh(
-          trackGeo(new THREE.CapsuleGeometry(0.022, 0.075, 6, 10)),
+          trackGeo(new THREE.CapsuleGeometry(0.022, 0.075, 4, 8)),
           hairMat,
         );
         crest.position.set(i * 0.024, 0.315, 0.015);
@@ -855,7 +845,7 @@ export function buildFighterRig(
     } else if (profile.style === 'paceBowler') {
       addHairCap();
       const band = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.118, 0.016, 10, 28)),
+        trackGeo(new THREE.TorusGeometry(0.118, 0.016, 7, 18)),
         trimMat,
       );
       band.rotation.x = Math.PI / 2 - 0.12;
@@ -866,7 +856,7 @@ export function buildFighterRig(
       addHairCap();
       for (let i = -3; i <= 3; i++) {
         const curl = new THREE.Mesh(
-          trackGeo(new THREE.SphereGeometry(0.028, 10, 8)),
+          trackGeo(new THREE.SphereGeometry(0.028, 8, 6)),
           hairMat,
         );
         curl.position.set(i * 0.026, 0.305 - Math.abs(i) * 0.006, 0.02 - Math.abs(i) * 0.012);
@@ -874,7 +864,7 @@ export function buildFighterRig(
       }
     } else if (profile.style === 'lucha') {
       const browPlate = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.114, 0.015, 8, 24, Math.PI)),
+        trackGeo(new THREE.TorusGeometry(0.114, 0.015, 6, 16, Math.PI)),
         metalAccentMat,
       );
       browPlate.position.set(0, 0.21, 0.015);
@@ -887,7 +877,7 @@ export function buildFighterRig(
   if (maskStyle === 'shinobi_wrap') {
     const wrapMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.78 }));
     const lowerWrap = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.106, 0.096, 0.11, 20)),
+      trackGeo(new THREE.CylinderGeometry(0.106, 0.096, 0.11, 14)),
       wrapMat,
     );
     lowerWrap.scale.set(0.95, 1, 1.05);
@@ -904,7 +894,7 @@ export function buildFighterRig(
       }),
     );
     const visor = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.116, 0.116, 0.044, 24, 1, false, -Math.PI * 0.35, Math.PI * 0.7)),
+      trackGeo(new THREE.CylinderGeometry(0.116, 0.116, 0.044, 16, 1, false, -Math.PI * 0.35, Math.PI * 0.7)),
       visorMat,
     );
     visor.position.set(0, 0.195, 0.02);
@@ -918,20 +908,20 @@ export function buildFighterRig(
       }),
     );
     const jawGuard = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.112, 0.092, 0.11, 18)),
+      trackGeo(new THREE.CylinderGeometry(0.112, 0.092, 0.11, 14)),
       oniMat,
     );
     jawGuard.position.set(0, 0.125, 0.032);
     head.add(jawGuard);
     [-1, 1].forEach((s) => {
-      const tusk = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.015, 0.05, 8)), metalAccentMat);
+      const tusk = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.015, 0.05, 6)), metalAccentMat);
       tusk.position.set(s * 0.055, 0.155, 0.125);
       tusk.rotation.x = 0.2;
       head.add(tusk);
     });
   } else if (maskStyle === 'golden_jaguar') {
     const crest = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.118, 0.018, 8, 24, Math.PI)),
+      trackGeo(new THREE.TorusGeometry(0.118, 0.018, 6, 16, Math.PI)),
       metalAccentMat,
     );
     crest.position.set(0, 0.215, 0.02);
@@ -955,7 +945,7 @@ export function buildFighterRig(
         : skinMat;
 
     const deltoid = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.072 * bulk, 18, 16)),
+      trackGeo(new THREE.SphereGeometry(0.072 * bulk, 12, 10)),
       armMat,
     );
     deltoid.scale.set(1.02, 1.18, 1.0);
@@ -971,7 +961,7 @@ export function buildFighterRig(
             [0.068 * bulk, -0.05],
             [0.058 * bulk, 0.0],
           ],
-          20,
+          14,
         ),
       ),
       armMat,
@@ -981,7 +971,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai') {
       const praJiad = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.064 * bulk, 0.012, 8, 18)),
+        trackGeo(new THREE.TorusGeometry(0.064 * bulk, 0.012, 6, 12)),
         trimMat,
       );
       praJiad.rotation.x = Math.PI / 2;
@@ -994,7 +984,7 @@ export function buildFighterRig(
     shoulder.add(elbow);
 
     const elbowJoint = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.051 * bulk, 16, 14)),
+      trackGeo(new THREE.SphereGeometry(0.051 * bulk, 10, 8)),
       armMat,
     );
     elbow.add(elbowJoint);
@@ -1008,7 +998,7 @@ export function buildFighterRig(
             [0.058 * bulk, -0.06],
             [0.05 * bulk, 0.0],
           ],
-          20,
+          14,
         ),
       ),
       profile.style === 'muaythai' && glovesStyle === 'default' ? skinMat : armMat,
@@ -1018,7 +1008,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai' || glovesStyle === 'titanium_gauntlets') {
       const plate = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.052 * bulk, 0.044 * bulk, 0.16, 16)),
+        trackGeo(new THREE.CylinderGeometry(0.052 * bulk, 0.044 * bulk, 0.16, 12)),
         glovesStyle === 'titanium_gauntlets' ? gloveMat : metalAccentMat,
       );
       plate.position.y = -0.13;
@@ -1026,14 +1016,14 @@ export function buildFighterRig(
     }
 
     const wristWrap = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.043 * bulk, 0.041 * bulk, 0.065, 18)),
+      trackGeo(new THREE.CylinderGeometry(0.043 * bulk, 0.041 * bulk, 0.065, 12)),
       trimMat,
     );
     wristWrap.position.y = -0.21;
     elbow.add(wristWrap);
 
     const fist = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.058 * bulk, 18, 14)),
+      trackGeo(new THREE.SphereGeometry(0.058 * bulk, 12, 10)),
       gloveMat,
     );
     fist.scale.set(0.95, 1.15, 1.08);
@@ -1042,7 +1032,7 @@ export function buildFighterRig(
     elbow.add(fist);
 
     const knucklePad = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.032 * bulk, 0.045 * bulk, 8, 12)),
+      trackGeo(new THREE.CapsuleGeometry(0.032 * bulk, 0.045 * bulk, 5, 8)),
       gloveMat,
     );
     knucklePad.rotation.z = Math.PI / 2;
@@ -1066,7 +1056,7 @@ export function buildFighterRig(
     hips.add(hip);
 
     const hipBall = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.088 * bulk, 18, 16)),
+      trackGeo(new THREE.SphereGeometry(0.088 * bulk, 12, 10)),
       pantsMat,
     );
     hip.add(hipBall);
@@ -1080,7 +1070,7 @@ export function buildFighterRig(
             [0.095 * bulk, -0.14],
             [0.09 * bulk, 0.0],
           ],
-          24,
+          14,
           0.96,
           1.05,
         ),
@@ -1096,7 +1086,7 @@ export function buildFighterRig(
     hip.add(knee);
 
     const kneeJoint = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.068 * bulk, 18, 16)),
+      trackGeo(new THREE.SphereGeometry(0.068 * bulk, 12, 10)),
       pantsMat,
     );
     knee.add(kneeJoint);
@@ -1110,7 +1100,7 @@ export function buildFighterRig(
             [0.072 * bulk, -0.13],
             [0.066 * bulk, 0.0],
           ],
-          24,
+          14,
           0.95,
           1.06,
         ),
@@ -1122,7 +1112,7 @@ export function buildFighterRig(
     knee.add(shin);
 
     const shinGuard = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.054 * bulk, 0.048 * bulk, 0.16, 20)),
+      trackGeo(new THREE.CylinderGeometry(0.054 * bulk, 0.048 * bulk, 0.16, 12)),
       trimMat,
     );
     shinGuard.position.y = -0.3;
@@ -1133,7 +1123,7 @@ export function buildFighterRig(
     knee.add(footGroup);
 
     const heel = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.052 * bulk, 14, 12)),
+      trackGeo(new THREE.SphereGeometry(0.052 * bulk, 10, 8)),
       shoeMat,
     );
     heel.scale.set(0.95, 0.85, 1.15);
@@ -1142,7 +1132,7 @@ export function buildFighterRig(
     footGroup.add(heel);
 
     const forefoot = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.046 * bulk, 0.11, 8, 14)),
+      trackGeo(new THREE.CapsuleGeometry(0.046 * bulk, 0.11, 5, 10)),
       shoeMat,
     );
     forefoot.rotation.x = Math.PI / 2;

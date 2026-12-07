@@ -1,21 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar } from '@capacitor/status-bar';
 import { WifiOff } from 'lucide-react';
 import { CharacterSelect } from './components/CharacterSelect';
-import { CommandListModal } from './components/CommandListModal';
 import { FighterHUD } from './components/FighterHUD';
-import { LeaderboardModal } from './components/LeaderboardModal';
-import { LuckyWheelModal } from './components/LuckyWheelModal';
-import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
-import { RewardedAdModal } from './components/RewardedAdModal';
-import { RewardsAchievementsModal } from './components/RewardsAchievementsModal';
-import { SettingsModal } from './components/SettingsModal';
 import { SplashScreenOverlay } from './components/SplashScreenOverlay';
-import { StoreModal } from './components/StoreModal';
 import { TitleScreen } from './components/TitleScreen';
-import { UpgradeDojoModal } from './components/UpgradeDojoModal';
+
+const CommandListModal = lazy(() =>
+  import('./components/CommandListModal').then((m) => ({ default: m.CommandListModal })),
+);
+const LeaderboardModal = lazy(() =>
+  import('./components/LeaderboardModal').then((m) => ({ default: m.LeaderboardModal })),
+);
+const LuckyWheelModal = lazy(() =>
+  import('./components/LuckyWheelModal').then((m) => ({ default: m.LuckyWheelModal })),
+);
+const PrivacyPolicyModal = lazy(() =>
+  import('./components/PrivacyPolicyModal').then((m) => ({ default: m.PrivacyPolicyModal })),
+);
+const RewardedAdModal = lazy(() =>
+  import('./components/RewardedAdModal').then((m) => ({ default: m.RewardedAdModal })),
+);
+const RewardsAchievementsModal = lazy(() =>
+  import('./components/RewardsAchievementsModal').then((m) => ({
+    default: m.RewardsAchievementsModal,
+  })),
+);
+const SettingsModal = lazy(() =>
+  import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
+);
+const StoreModal = lazy(() =>
+  import('./components/StoreModal').then((m) => ({ default: m.StoreModal })),
+);
+const UpgradeDojoModal = lazy(() =>
+  import('./components/UpgradeDojoModal').then((m) => ({ default: m.UpgradeDojoModal })),
+);
 import { auth } from './firebase';
 import { adMobService } from './game/admob';
 import { CosmeticSlot } from './game/catalog';
@@ -992,110 +1013,112 @@ export default function App() {
         />
       )}
 
-      {showStore && (
-        <StoreModal
-          progress={saveData.progress}
-          activeFighterId={p1Id}
-          onSelectActiveFighter={handleSelectP1}
-          onBuyFighter={handleBuyFighter}
-          onBuyCosmetic={handleBuyCosmetic}
-          onBuyStage={handleBuyStage}
-          onBuyTournament={handleBuyTournament}
-          onEquipCosmetic={handleEquipCosmetic}
-          onWatchRewardedAd={handleWatchTitleRewardedAd}
-          onClose={() => setShowStore(false)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {showStore && (
+          <StoreModal
+            progress={saveData.progress}
+            activeFighterId={p1Id}
+            onSelectActiveFighter={handleSelectP1}
+            onBuyFighter={handleBuyFighter}
+            onBuyCosmetic={handleBuyCosmetic}
+            onBuyStage={handleBuyStage}
+            onBuyTournament={handleBuyTournament}
+            onEquipCosmetic={handleEquipCosmetic}
+            onWatchRewardedAd={handleWatchTitleRewardedAd}
+            onClose={() => setShowStore(false)}
+          />
+        )}
 
-      {showUpgrades && (
-        <UpgradeDojoModal
-          progress={saveData.progress}
-          activeFighterId={p1Id}
-          onSelectActiveFighter={handleSelectP1}
-          onUpgradeStat={handleUpgradeStat}
-          onClose={() => setShowUpgrades(false)}
-        />
-      )}
+        {showUpgrades && (
+          <UpgradeDojoModal
+            progress={saveData.progress}
+            activeFighterId={p1Id}
+            onSelectActiveFighter={handleSelectP1}
+            onUpgradeStat={handleUpgradeStat}
+            onClose={() => setShowUpgrades(false)}
+          />
+        )}
 
-      {showWheel && (
-        <LuckyWheelModal
-          progress={saveData.progress}
-          onSpin={handleSpinWheel}
-          onClose={() => setShowWheel(false)}
-        />
-      )}
+        {showWheel && (
+          <LuckyWheelModal
+            progress={saveData.progress}
+            onSpin={handleSpinWheel}
+            onClose={() => setShowWheel(false)}
+          />
+        )}
 
-      {showLeaderboard && (
-        <LeaderboardModal
-          progress={saveData.progress}
-          favoriteFighterId={p1Id}
-          authUser={authUser}
-          onUpdatePlayerHandle={handleUpdatePlayerHandle}
-          onClose={() => setShowLeaderboard(false)}
-        />
-      )}
+        {showLeaderboard && (
+          <LeaderboardModal
+            progress={saveData.progress}
+            favoriteFighterId={p1Id}
+            authUser={authUser}
+            onUpdatePlayerHandle={handleUpdatePlayerHandle}
+            onClose={() => setShowLeaderboard(false)}
+          />
+        )}
 
-      {showRewards && (
-        <RewardsAchievementsModal
-          progress={saveData.progress}
-          onClaimDaily={handleClaimDaily}
-          onClaimMission={handleClaimMission}
-          onClaimEventTier={handleClaimEventTier}
-          onClaimAchievement={handleClaimAchievement}
-          onClose={() => setShowRewards(false)}
-        />
-      )}
+        {showRewards && (
+          <RewardsAchievementsModal
+            progress={saveData.progress}
+            onClaimDaily={handleClaimDaily}
+            onClaimMission={handleClaimMission}
+            onClaimEventTier={handleClaimEventTier}
+            onClaimAchievement={handleClaimAchievement}
+            onClose={() => setShowRewards(false)}
+          />
+        )}
 
-      {showMoves && (
-        <CommandListModal
-          p1Id={p1Id}
-          p2Id={p2Id}
-          onClose={() => {
-            setShowMoves(false);
-            if (screen === 'playing' && !showSettings) {
-              engineRef.current?.setPaused(false);
-            }
-          }}
-        />
-      )}
+        {showMoves && (
+          <CommandListModal
+            p1Id={p1Id}
+            p2Id={p2Id}
+            onClose={() => {
+              setShowMoves(false);
+              if (screen === 'playing' && !showSettings) {
+                engineRef.current?.setPaused(false);
+              }
+            }}
+          />
+        )}
 
-      {showSettings && (
-        <SettingsModal
-          settings={saveData.settings}
-          progress={saveData.progress}
-          onUpdateSettings={updateSettings}
-          onResetProgress={handleResetProgress}
-          onOpenPrivacy={() => setShowPrivacy(true)}
-          canInstallPwa={isInstallable && !isInstalled}
-          onInstallPwa={() => {
-            install().catch(() => {});
-          }}
-          onClose={() => {
-            setShowSettings(false);
-            if (screen === 'playing' && !showMoves) {
-              engineRef.current?.setPaused(false);
-            }
-          }}
-        />
-      )}
+        {showSettings && (
+          <SettingsModal
+            settings={saveData.settings}
+            progress={saveData.progress}
+            onUpdateSettings={updateSettings}
+            onResetProgress={handleResetProgress}
+            onOpenPrivacy={() => setShowPrivacy(true)}
+            canInstallPwa={isInstallable && !isInstalled}
+            onInstallPwa={() => {
+              install().catch(() => {});
+            }}
+            onClose={() => {
+              setShowSettings(false);
+              if (screen === 'playing' && !showMoves) {
+                engineRef.current?.setPaused(false);
+              }
+            }}
+          />
+        )}
 
-      {showPrivacy && <PrivacyPolicyModal onClose={() => setShowPrivacy(false)} />}
+        {showPrivacy && <PrivacyPolicyModal onClose={() => setShowPrivacy(false)} />}
 
-      {webAdState && (
-        <RewardedAdModal
-          rewardLabel={webAdState.rewardLabel}
-          onComplete={() => {
-            const done = webAdState.resolve;
-            setWebAdState(null);
-            done(true);
-          }}
-          onCancel={() => {
-            const done = webAdState.resolve;
-            setWebAdState(null);
-            done(false);
-          }}
-        />
-      )}
+        {webAdState && (
+          <RewardedAdModal
+            rewardLabel={webAdState.rewardLabel}
+            onComplete={() => {
+              const done = webAdState.resolve;
+              setWebAdState(null);
+              done(true);
+            }}
+            onCancel={() => {
+              const done = webAdState.resolve;
+              setWebAdState(null);
+              done(false);
+            }}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }

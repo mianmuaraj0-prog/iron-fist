@@ -81,88 +81,124 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "1872c500de691dce40960bb85481de07"
   }, {
     "url": "pwa-maskable-512x512.png",
-    "revision": "3341627df65627bca0d9d4498692974d"
+    "revision": "247b88fd68ee7c1cdea5bbee202e8a62"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "071c7f5e8270ea0c5bd913c273ede0ce"
+    "revision": "e80096240a5c4762d0c6b98c589fb0fc"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "575e5a194ca9c91d9e5a5fee9291649b"
+    "revision": "9b9c4c2cf60c9b68a0a6d74d676b13e0"
   }, {
     "url": "privacy-policy.html",
     "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
-    "url": "playstore-icon-512x512.png",
-    "revision": "df0f9726335cf6988bdec82adcf705f3"
-  }, {
-    "url": "playstore-feature-graphic-1024x500.png",
-    "revision": "7e77c7ec513e63d53737150fc0f8dba5"
-  }, {
     "url": "index.html",
-    "revision": "8ea3fe7b5a08aff0b109427b229e5c3f"
+    "revision": "ef5ae8aad2de60a697baa554ac77163f"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
   }, {
     "url": "apple-touch-icon.png",
-    "revision": "da9f895bcd08d1718fdcdbe84d87a579"
+    "revision": "43da4f8fca31a0014248b1ea7ab18d11"
   }, {
     "url": "src/assets/images/tournament_splash_bg_1796325025368.jpg",
-    "revision": "137acb3d694b6d9276c030924bc4966c"
+    "revision": "f8b124a8054ac26881d73ad3b62fa0e5"
   }, {
     "url": "src/assets/images/portrait_zayn_1796630768223.jpg",
-    "revision": "3322f3fc0e9ab3823477ddc47457f8f9"
+    "revision": "0f1bf9737b5f612aa54b47553b9e8e4d"
   }, {
     "url": "src/assets/images/portrait_tiago_1796630767514.jpg",
-    "revision": "b9a97d31b7e38dab203cd37fb2e5deb6"
+    "revision": "bb20609fda47cb9cee75b9e6c68d6adb"
   }, {
     "url": "src/assets/images/portrait_tariq_1796630769430.jpg",
-    "revision": "ad59aa741d99dfec1f524c6a166b4950"
+    "revision": "829aedbe9169fcd1908155b2978686b4"
   }, {
     "url": "src/assets/images/portrait_taehyun_1796325025848.jpg",
-    "revision": "538d9272c39b28e6b76ab8f49841d967"
+    "revision": "84b5e6c4c73196717acaf8f4394d297f"
   }, {
     "url": "src/assets/images/portrait_santiago_1796630768932.jpg",
-    "revision": "8db8a0f555ee6e0a573399835c0688da"
+    "revision": "cd6d51d861c489d95a68fc192ca524c2"
   }, {
     "url": "src/assets/images/portrait_renji_1796325025903.jpg",
-    "revision": "f065041a25fc451150dc261a5c846c34"
+    "revision": "7f8246f4cba3a8aa203420e8f878a921"
   }, {
     "url": "src/assets/images/portrait_mateus_1796325026523.jpg",
-    "revision": "c8f49c74fc8c2fc2bb3513418e457b4e"
+    "revision": "d6e6e9e1dea853f52472c9e8a6286a70"
   }, {
     "url": "src/assets/images/portrait_kwame_1796630768765.jpg",
-    "revision": "f932ad8c3623d708e76dc9e9ee3e3cce"
+    "revision": "eb81ce364c59f8b34375006a45227732"
   }, {
     "url": "src/assets/images/portrait_kane_1796326740365.jpg",
-    "revision": "c34d0774afd55b8cf6957fc29e8dd934"
+    "revision": "017c7101858c68c7a521b26ecc77f9ff"
   }, {
     "url": "src/assets/images/portrait_eltigre_1796325027008.jpg",
-    "revision": "70659ce927f59b9fda389aca8192d964"
+    "revision": "6e820cf78ede2192072c72d986cb95fb"
   }, {
     "url": "src/assets/images/portrait_arjun_1796630766821.jpg",
-    "revision": "bf78660cd9019fdf80817902d56eee9f"
+    "revision": "6b28bb11e2c6bf968025ef5fe28845ba"
   }, {
     "url": "src/assets/images/portrait_akane_1796326740621.jpg",
-    "revision": "907d0b59f099b3c4eeb88d169286edf5"
+    "revision": "bf9b0cac6983fdf17621344840ed46b2"
   }, {
     "url": "src/assets/images/iron_fist_icon_1796325025957.jpg",
-    "revision": "eb3a5a68d9cb7e53202ffcc603f5f583"
+    "revision": "0d685d544b1c51fd02cedb4168ca2840"
   }, {
-    "url": "assets/web-C7SRC01k.js",
+    "url": "assets/web-DyUtxDlN.js",
     "revision": null
   }, {
-    "url": "assets/web-B-Ms3sil.js",
+    "url": "assets/web-BIU5Cjhn.js",
     "revision": null
   }, {
-    "url": "assets/index-DqYtau20.js",
+    "url": "assets/vendor-three-CiAb0S-c.js",
+    "revision": null
+  }, {
+    "url": "assets/vendor-react-BT-pv7oj.js",
+    "revision": null
+  }, {
+    "url": "assets/vendor-icons-CgIeH4gc.js",
+    "revision": null
+  }, {
+    "url": "assets/vendor-firebase-DSUkNP6y.js",
+    "revision": null
+  }, {
+    "url": "assets/rolldown-runtime-Dl_DZoUm.js",
+    "revision": null
+  }, {
+    "url": "assets/index-Cs2BBCuW.js",
     "revision": null
   }, {
     "url": "assets/index-BsyHTTwg.css",
     "revision": null
   }, {
+    "url": "assets/UpgradeDojoModal-C6t0FCjP.js",
+    "revision": null
+  }, {
+    "url": "assets/StoreModal-D4w4L_Iv.js",
+    "revision": null
+  }, {
+    "url": "assets/SettingsModal-C_aEHfxN.js",
+    "revision": null
+  }, {
+    "url": "assets/RewardsAchievementsModal-dfQeBmWw.js",
+    "revision": null
+  }, {
+    "url": "assets/RewardedAdModal-OoluVWx2.js",
+    "revision": null
+  }, {
+    "url": "assets/PrivacyPolicyModal-CUqnbaQP.js",
+    "revision": null
+  }, {
+    "url": "assets/LuckyWheelModal-kzml1mD2.js",
+    "revision": null
+  }, {
+    "url": "assets/LeaderboardModal-BWlne3Vw.js",
+    "revision": null
+  }, {
+    "url": "assets/CommandListModal-CEcLpAh1.js",
+    "revision": null
+  }, {
     "url": "apple-touch-icon.png",
-    "revision": "da9f895bcd08d1718fdcdbe84d87a579"
+    "revision": "43da4f8fca31a0014248b1ea7ab18d11"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
@@ -171,13 +207,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
     "url": "pwa-192x192.png",
-    "revision": "575e5a194ca9c91d9e5a5fee9291649b"
+    "revision": "9b9c4c2cf60c9b68a0a6d74d676b13e0"
   }, {
     "url": "pwa-512x512.png",
-    "revision": "071c7f5e8270ea0c5bd913c273ede0ce"
+    "revision": "e80096240a5c4762d0c6b98c589fb0fc"
   }, {
     "url": "pwa-maskable-512x512.png",
-    "revision": "3341627df65627bca0d9d4498692974d"
+    "revision": "247b88fd68ee7c1cdea5bbee202e8a62"
   }, {
     "url": "manifest.webmanifest",
     "revision": "ada0301458d2ba429800f92f2c7fd442"

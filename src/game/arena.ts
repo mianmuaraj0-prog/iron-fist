@@ -96,7 +96,7 @@ export function buildArena(
   group.add(outerGround);
 
   const platform = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(9.6, 10.4, 0.4, 64)),
+    trackGeo(new THREE.CylinderGeometry(9.6, 10.4, 0.4, 36)),
     trackMat(
       new THREE.MeshStandardMaterial({
         color:
@@ -120,16 +120,14 @@ export function buildArena(
     stage.id === 'neoncity' || stage.id === 'dojo' || stage.id === 'arena' || stage.id === 'rooftop';
 
   const combatSurface = new THREE.Mesh(
-    trackGeo(new THREE.CircleGeometry(9.45, 64)),
+    trackGeo(new THREE.CircleGeometry(9.45, 36)),
     trackMat(
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         map: arenaTex.albedoMap,
         normalMap: arenaTex.normalMap,
         normalScale: new THREE.Vector2(0.85, 0.85),
         roughness: stage.id === 'neoncity' ? 0.16 : reflectiveFloor ? 0.28 : 0.62,
-        metalness: stage.id === 'rooftop' || stage.id === 'industrial' ? 0.46 : stage.id === 'neoncity' ? 0.35 : 0.12,
-        clearcoat: reflectiveFloor ? 0.72 : 0.08,
-        clearcoatRoughness: stage.id === 'neoncity' ? 0.14 : 0.25,
+        metalness: stage.id === 'rooftop' || stage.id === 'industrial' ? 0.46 : stage.id === 'neoncity' ? 0.35 : 0.14,
       }),
     ),
   );
@@ -140,7 +138,7 @@ export function buildArena(
 
   const rimColor = new THREE.Color(stage.accentColor);
   const rimRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(9.5, 0.13, 16, 72)),
+    trackGeo(new THREE.TorusGeometry(9.5, 0.13, 10, 40)),
     trackMat(
       new THREE.MeshStandardMaterial({
         color: rimColor,
@@ -171,15 +169,15 @@ export function buildArena(
     const toriiGroup = new THREE.Group();
     toriiGroup.position.set(0, 0, -10.5);
     [-2.75, 2.75].forEach((px) => {
-      const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.5, 0.55, 20)), stoneMat);
+      const plinth = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.5, 0.55, 12)), stoneMat);
       plinth.position.set(px, 0.275, 0);
       toriiGroup.add(plinth);
-      const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.32, 6.4, 20)), woodMat);
+      const col = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.25, 0.32, 6.4, 12)), woodMat);
       col.position.set(px, 3.4, 0);
       col.castShadow = !isSoftwareGl;
       toriiGroup.add(col);
     });
-    const nuki = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 7.2, 16)), woodMat);
+    const nuki = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 7.2, 10)), woodMat);
     nuki.rotation.z = Math.PI / 2;
     nuki.position.set(0, 5.25, 0);
     toriiGroup.add(nuki);
@@ -190,7 +188,7 @@ export function buildArena(
       new THREE.Vector3(2.4, 6.25, 0),
       new THREE.Vector3(4.5, 6.65, 0),
     ]);
-    const kasagi = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(kasagiCurve, 28, 0.24, 12, false)), darkSlateMat);
+    const kasagi = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(kasagiCurve, 18, 0.24, 8, false)), darkSlateMat);
     kasagi.scale.set(1, 0.8, 1.35);
     toriiGroup.add(kasagi);
     [-1.7, 1.7].forEach((bx) => {
@@ -216,20 +214,20 @@ export function buildArena(
               new THREE.Vector2(0.36, 1.78),
               new THREE.Vector2(0.01, 1.82),
             ],
-            20,
+            12,
           ),
         ),
         stoneMat,
       );
       lGroup.add(ped);
-      const fireBox = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.27, 0.27, 0.52, 16)), lanternGlowMat);
+      const fireBox = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.27, 0.27, 0.52, 10)), lanternGlowMat);
       fireBox.position.y = 2.08;
       lGroup.add(fireBox);
       const roof = new THREE.Mesh(
         trackGeo(
           new THREE.LatheGeometry(
             [new THREE.Vector2(0.58, 2.34), new THREE.Vector2(0.42, 2.48), new THREE.Vector2(0.18, 2.66), new THREE.Vector2(0, 2.92)],
-            20,
+            12,
           ),
         ),
         darkSlateMat,
@@ -245,7 +243,7 @@ export function buildArena(
     });
 
     const moon = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(4.6, 48)),
+      trackGeo(new THREE.CircleGeometry(4.6, 24)),
       trackMat(new THREE.MeshBasicMaterial({ color: 0xfef3c7, fog: false })),
     );
     moon.position.set(0, 15.5, -54);
@@ -259,10 +257,10 @@ export function buildArena(
     );
     const postCoords: [number, number][] = [[-7.4, -5.4], [7.4, -5.4], [-7.4, 5.4], [7.4, 5.4]];
     postCoords.forEach(([px, pz], idx) => {
-      const pylon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 3.2, 16)), steelMat);
+      const pylon = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.16, 0.22, 3.2, 10)), steelMat);
       pylon.position.set(px, 1.6, pz);
       group.add(pylon);
-      const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 16, 14)), beaconMat.clone());
+      const beacon = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.22, 10, 8)), beaconMat.clone());
       materials.push(beacon.material as THREE.Material);
       beacon.position.set(px, 3.3, pz);
       group.add(beacon);
@@ -293,7 +291,7 @@ export function buildArena(
             roughness: 0.2,
           }),
         );
-        group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.16, 12, false)), neonMat));
+        group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 20, 0.16, 8, false)), neonMat));
       });
     } else {
       const archCurve = new THREE.CatmullRomCurve3([
@@ -303,7 +301,7 @@ export function buildArena(
         new THREE.Vector3(7.4, 6.8, -5.6),
         new THREE.Vector3(9.2, 0, -5.6),
       ]);
-      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.18, 12, false)), steelMat));
+      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 20, 0.18, 8, false)), steelMat));
     }
 
     const searchMat = trackMat(
@@ -317,7 +315,7 @@ export function buildArena(
       }),
     );
     [-9.5, 9.5].forEach((sx) => {
-      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.2, 24, 24, 1, true)), searchMat);
+      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.2, 24, 14, 1, true)), searchMat);
       cone.position.set(sx, 8, -14);
       cone.rotation.z = sx < 0 ? -0.45 : 0.45;
       group.add(cone);
@@ -348,7 +346,7 @@ export function buildArena(
     const crowdDotMat = trackMat(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     for (let r = 0; r < 3; r++) {
       const ring = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(14 + r * 3.5, 13.5 + r * 3.5, 2.2, 48, 1, true, Math.PI * 0.15, Math.PI * 0.7)),
+        trackGeo(new THREE.CylinderGeometry(14 + r * 3.5, 13.5 + r * 3.5, 2.2, 28, 1, true, Math.PI * 0.15, Math.PI * 0.7)),
         tierMat,
       );
       ring.position.set(0, 1.2 + r * 2.1, 0);
@@ -356,7 +354,7 @@ export function buildArena(
       group.add(ring);
     }
     const haloRing = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(8.5, 0.24, 16, 64)),
+      trackGeo(new THREE.TorusGeometry(8.5, 0.24, 10, 36)),
       trackMat(new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x38bdf8, emissiveIntensity: 1.6 })),
     );
     haloRing.rotation.x = Math.PI / 2;
@@ -374,14 +372,14 @@ export function buildArena(
       }),
     );
     [-6.5, 0, 6.5].forEach((sx) => {
-      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.4, 16, 24, 1, true)), beamMat);
+      const cone = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.4, 16, 14, 1, true)), beamMat);
       cone.position.set(sx, 8.2, -3.5);
       group.add(cone);
       animatedBeams.push(cone);
     });
     // Stadium corner lights
     [-7.5, 7.5].forEach((lx) => {
-      const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 12, 10)), crowdDotMat);
+      const bulb = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.32, 8, 8)), crowdDotMat);
       bulb.position.set(lx, 7.5, -6);
       group.add(bulb);
       const pt = new THREE.PointLight(0x38bdf8, 4.2, 22, 1.3);
@@ -405,14 +403,14 @@ export function buildArena(
       group.add(obelisk);
     });
     const sun = new THREE.Mesh(
-      trackGeo(new THREE.CircleGeometry(6.2, 48)),
+      trackGeo(new THREE.CircleGeometry(6.2, 24)),
       trackMat(new THREE.MeshBasicMaterial({ color: 0xfdba74, fog: false })),
     );
     sun.position.set(0, 13.5, -52);
     group.add(sun);
 
     const mesa = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(18, 26, 12, 16)),
+      trackGeo(new THREE.CylinderGeometry(18, 26, 12, 10)),
       sandstoneMat,
     );
     mesa.position.set(-22, 5, -36);
@@ -432,7 +430,7 @@ export function buildArena(
     for (let i = -8; i <= 8; i++) {
       if (Math.abs(i) < 2) continue;
       const stalk = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 9 + (Math.abs(i) % 3) * 1.4, 12)),
+        trackGeo(new THREE.CylinderGeometry(0.11, 0.14, 9 + (Math.abs(i) % 3) * 1.4, 8)),
         bambooMat,
       );
       stalk.position.set(i * 1.9, 4.5, -7.5 - (Math.abs(i) % 4) * 2.2);
@@ -440,7 +438,7 @@ export function buildArena(
       group.add(stalk);
     }
     [-7.5, 7.5].forEach((sx) => {
-      const rock = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 1)), mossyStone);
+      const rock = new THREE.Mesh(trackGeo(new THREE.DodecahedronGeometry(1.15, 0)), mossyStone);
       rock.scale.set(1.2, 0.75, 1.1);
       rock.position.set(sx, 0.55, -5.8);
       group.add(rock);
@@ -454,10 +452,10 @@ export function buildArena(
     const ironMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.42, metalness: 0.85 }));
     const lavaGlowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xfb923c, emissive: 0xea580c, emissiveIntensity: 2.2 }));
     [-7.8, 7.8].forEach((fx) => {
-      const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.15, 5.2, 20)), ironMat);
+      const tank = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.1, 1.15, 5.2, 12)), ironMat);
       tank.position.set(fx, 2.6, -7.2);
       group.add(tank);
-      const coreRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.16, 0.12, 12, 28)), lavaGlowMat);
+      const coreRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(1.16, 0.12, 8, 18)), lavaGlowMat);
       coreRing.rotation.x = Math.PI / 2;
       coreRing.position.set(fx, 2.4, -7.2);
       group.add(coreRing);
@@ -465,7 +463,7 @@ export function buildArena(
     // Giant background cooling fan turbine
     const fanGroup = new THREE.Group();
     fanGroup.position.set(0, 4.8, -13);
-    const fanRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.8, 0.25, 14, 36)), ironMat);
+    const fanRim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(3.8, 0.25, 10, 22)), ironMat);
     fanGroup.add(fanRim);
     for (let b = 0; b < 4; b++) {
       const blade = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.45, 7.2, 0.12)), ironMat);
@@ -507,7 +505,7 @@ export function buildArena(
             14.5 + r * 3.6,
             14 + r * 3.6,
             2.2,
-            48,
+            28,
             1,
             true,
             Math.PI * 0.1,
@@ -523,7 +521,7 @@ export function buildArena(
 
     // Floodlight towers
     [-10.5, 10.5].forEach((tx) => {
-      const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.34, 11.5, 14)), towerMat);
+      const mast = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.24, 0.34, 11.5, 10)), towerMat);
       mast.position.set(tx, 5.75, -10.5);
       group.add(mast);
 
@@ -556,7 +554,7 @@ export function buildArena(
           roughness: 0.25,
         }),
       );
-      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 32, 0.2, 12, false)), goldMat));
+      group.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 20, 0.2, 8, false)), goldMat));
     }
   } else {
     // Imperial Timber Dojo — Shoji screens + Hanging Scroll + Warm Braziers
@@ -580,7 +578,7 @@ export function buildArena(
     });
 
     [-7.2, 7.2].forEach((px) => {
-      const pillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.32, 7.5, 16)), timberMat);
+      const pillar = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.28, 0.32, 7.5, 10)), timberMat);
       pillar.position.set(px, 3.75, -7.8);
       group.add(pillar);
     });
@@ -592,7 +590,7 @@ export function buildArena(
   }
 
   // Stage-matched Instanced Atmospheric Particles
-  const particleCount = isSoftwareGl ? 36 : 64;
+  const particleCount = isSoftwareGl ? 20 : 40;
   const isRain = stage.id === 'neoncity';
   const petalGeo = trackGeo(isRain ? new THREE.PlaneGeometry(0.03, 0.34) : new THREE.PlaneGeometry(0.14, 0.085));
   const particleColors: Record<StageConfig['id'], number> = {

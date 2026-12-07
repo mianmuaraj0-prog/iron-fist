@@ -293,7 +293,7 @@ export class FightingGameEngine {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.setPixelRatio(
-      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5),
     );
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -326,10 +326,7 @@ export class FightingGameEngine {
     this.keyLight = new THREE.DirectionalLight(0xffeedd, 2.5);
     this.keyLight.position.set(5.5, 11.5, 6.5);
     this.keyLight.castShadow = !this.isSoftwareGl;
-    this.keyLight.shadow.mapSize.set(
-      this.isSoftwareGl ? 1024 : 2048,
-      this.isSoftwareGl ? 1024 : 2048,
-    );
+    this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 1;
     this.keyLight.shadow.camera.far = 30;
     this.keyLight.shadow.camera.left = -10;
@@ -352,7 +349,7 @@ export class FightingGameEngine {
     this.scene.add(this.impactFlashLight);
 
     this.sparkGeo = new THREE.OctahedronGeometry(0.115, 0);
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 32; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xfef08a,
         transparent: true,
@@ -374,8 +371,8 @@ export class FightingGameEngine {
       });
     }
 
-    this.shockwaveGeo = new THREE.RingGeometry(0.28, 0.42, 28);
-    for (let i = 0; i < 10; i++) {
+    this.shockwaveGeo = new THREE.RingGeometry(0.28, 0.42, 16);
+    for (let i = 0; i < 6; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xfef08a,
         side: THREE.DoubleSide,
@@ -406,7 +403,7 @@ export class FightingGameEngine {
 
     if (!this.isSoftwareGl) {
       this.composer = new EffectComposer(this.renderer);
-      this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       this.composer.setSize(w, h);
       const renderPass = new RenderPass(this.scene, this.camera);
       this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.35, 0.92);
@@ -452,8 +449,8 @@ export class FightingGameEngine {
       tier === 'low'
         ? 1
         : tier === 'medium'
-          ? Math.min(baseDpr, 1.35)
-          : Math.min(baseDpr, 2);
+          ? Math.min(baseDpr, 1.2)
+          : Math.min(baseDpr, 1.5);
 
     this.renderer.setPixelRatio(dpr);
     const shadowsOn = !this.isSoftwareGl && tier !== 'low';
