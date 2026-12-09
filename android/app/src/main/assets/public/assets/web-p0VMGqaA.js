@@ -1,0 +1,1 @@
+import{j as e}from"./index-Cg9-vO-z.js";var t=class extends e{async show(e){}async hide(e){}};export{t as SplashScreenWeb};

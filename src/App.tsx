@@ -69,6 +69,7 @@ import {
   loadSaveData,
   persistSaveData,
   purchaseCosmetic,
+  purchaseCurrencyOffer,
   purchaseFighter,
   purchaseStage,
   purchaseTournament,
@@ -99,6 +100,7 @@ const INITIAL_HUD: BattleHudSnapshot = {
   fps: 60,
   qualityTier: 'high',
   matchGoldCollected: 0,
+  matchGemsCollected: 0,
   matchPointsCollected: 0,
   matchXpCollected: 0,
   matchItemsCollected: 0,
@@ -207,6 +209,11 @@ export default function App() {
   const [earnedPointsThisMatch, setEarnedPointsThisMatch] = useState(0);
   const [earnedXpThisMatch, setEarnedXpThisMatch] = useState(0);
   const [levelsGainedThisMatch, setLevelsGainedThisMatch] = useState(0);
+  const [levelUpGoldThisMatch, setLevelUpGoldThisMatch] = useState(0);
+  const [baseCoinsThisMatch, setBaseCoinsThisMatch] = useState(0);
+  const [comboBonusCoinsThisMatch, setComboBonusCoinsThisMatch] = useState(0);
+  const [stageCoinsThisMatch, setStageCoinsThisMatch] = useState(0);
+  const [stageGemsThisMatch, setStageGemsThisMatch] = useState(0);
   const [doubleRewardClaimed, setDoubleRewardClaimed] = useState(false);
   const [webAdState, setWebAdState] = useState<{
     rewardLabel: string;
@@ -327,6 +334,7 @@ export default function App() {
         playMode,
         difficulty,
         stageGoldCollected: hud.matchGoldCollected,
+        stageGemsCollected: hud.matchGemsCollected,
         stagePointsCollected: hud.matchPointsCollected,
         stageXpCollected: hud.matchXpCollected,
         itemsCollectedCount: hud.matchItemsCollected,
@@ -344,6 +352,11 @@ export default function App() {
       setEarnedPointsThisMatch(outcome.earnedPoints);
       setEarnedXpThisMatch(outcome.earnedXp);
       setLevelsGainedThisMatch(outcome.levelsGained);
+      setLevelUpGoldThisMatch(outcome.levelUpGold);
+      setBaseCoinsThisMatch(outcome.baseCoins);
+      setComboBonusCoinsThisMatch(outcome.comboBonusCoins);
+      setStageCoinsThisMatch(outcome.stageCoins);
+      setStageGemsThisMatch(outcome.stageGems);
 
       if (auth.currentUser?.emailVerified) {
         syncPlayerToCloud(outcome.next.progress, p1Id).catch(() => {});
@@ -356,6 +369,7 @@ export default function App() {
     hud.p1.maxCombo,
     hud.stageId,
     hud.matchGoldCollected,
+    hud.matchGemsCollected,
     hud.matchPointsCollected,
     hud.matchXpCollected,
     hud.matchItemsCollected,
@@ -610,6 +624,11 @@ export default function App() {
     setEarnedPointsThisMatch(0);
     setEarnedXpThisMatch(0);
     setLevelsGainedThisMatch(0);
+    setLevelUpGoldThisMatch(0);
+    setBaseCoinsThisMatch(0);
+    setComboBonusCoinsThisMatch(0);
+    setStageCoinsThisMatch(0);
+    setStageGemsThisMatch(0);
     setDoubleRewardClaimed(false);
     setScreen('playing');
     setShowMoves(false);
@@ -768,6 +787,14 @@ export default function App() {
       soundEngine.playPurchase();
       setSaveData(res.next);
       handleSelectTournament(targetTourId);
+    }
+  };
+
+  const handleBuyCurrencyOffer = (offerId: string) => {
+    const res = purchaseCurrencyOffer(saveDataRef.current, offerId);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
     }
   };
 
@@ -994,6 +1021,7 @@ export default function App() {
         {screen === 'playing' && (
           <FighterHUD
             hud={hud}
+            progress={saveData.progress}
             muted={saveData.settings.muted}
             showPad={showPad}
             showTouchControls={showTouchControls}
@@ -1003,6 +1031,11 @@ export default function App() {
             earnedPointsThisMatch={earnedPointsThisMatch}
             earnedXpThisMatch={earnedXpThisMatch}
             levelsGainedThisMatch={levelsGainedThisMatch}
+            levelUpGoldThisMatch={levelUpGoldThisMatch}
+            baseCoinsThisMatch={baseCoinsThisMatch}
+            comboBonusCoinsThisMatch={comboBonusCoinsThisMatch}
+            stageCoinsThisMatch={stageCoinsThisMatch}
+            stageGemsThisMatch={stageGemsThisMatch}
             tournamentStep={tournamentStep}
             tournamentTotalSteps={tournamentTotalSteps}
             doubleRewardClaimed={doubleRewardClaimed}
@@ -1038,6 +1071,7 @@ export default function App() {
             onBuyCosmetic={handleBuyCosmetic}
             onBuyStage={handleBuyStage}
             onBuyTournament={handleBuyTournament}
+            onBuyCurrencyOffer={handleBuyCurrencyOffer}
             onEquipCosmetic={handleEquipCosmetic}
             onWatchRewardedAd={handleWatchTitleRewardedAd}
             onClose={() => setShowStore(false)}

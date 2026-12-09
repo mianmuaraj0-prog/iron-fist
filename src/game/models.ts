@@ -76,27 +76,40 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
     [
       [0.01, 0.0],
       [0.145 * bulk, 0.02],
-      [0.14 * bulk, 0.12],
-      [0.165 * bulk, 0.24],
-      [0.195 * bulk, 0.37],
-      [0.18 * bulk, 0.45],
-      [0.09 * bulk, 0.51],
+      [0.138 * bulk, 0.12],
+      [0.168 * bulk, 0.24],
+      [0.205 * bulk, 0.37],
+      [0.188 * bulk, 0.455],
+      [0.092 * bulk, 0.51],
       [0.01, 0.53],
     ],
-    18,
-    1.22,
-    0.76,
+    20,
+    1.24,
+    0.77,
   );
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
     let z = pos.getZ(i);
-    const x = pos.getX(i);
+    let x = pos.getX(i);
+    // Pectoral shelf + sternum separation
     if (y > 0.24 && y < 0.46 && z > 0) {
-      z += 0.022 * Math.sin(((y - 0.24) / 0.22) * Math.PI);
+      const pecWave = Math.sin(((y - 0.24) / 0.22) * Math.PI);
+      const centerDip = Math.exp(-Math.pow(x / 0.032, 2)) * 0.012;
+      z += 0.028 * pecWave - centerDip;
     }
-    if (z < 0 && y > 0.1 && y < 0.42) {
-      z -= 0.014 * Math.sin(((y - 0.1) / 0.32) * Math.PI);
+    // Abdominal rectus bulge + oblique taper
+    if (y >= 0.06 && y <= 0.24 && z > 0 && Math.abs(x) < 0.11 * bulk) {
+      z += 0.014 * Math.sin(((y - 0.06) / 0.18) * Math.PI);
+    }
+    // Trapezius & latissimus V-taper
+    if (y > 0.42 && Math.abs(x) > 0.06) {
+      x *= 1.03;
+    }
+    // Spinal groove + sculpted upper back
+    if (z < 0 && y > 0.1 && y < 0.45) {
+      const spineDip = Math.exp(-Math.pow(x / 0.026, 2)) * 0.011;
+      z -= 0.018 * Math.sin(((y - 0.1) / 0.35) * Math.PI) - spineDip;
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -105,29 +118,41 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
 }
 
 function createSculptedHeadGeometry(): THREE.SphereGeometry {
-  const geo = new THREE.SphereGeometry(0.128, 18, 14, -Math.PI / 2, Math.PI * 2);
+  const geo = new THREE.SphereGeometry(0.128, 22, 16, -Math.PI / 2, Math.PI * 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    y *= 1.18;
-    x *= 0.88;
-    z *= 0.98;
+    y *= 1.19;
+    x *= 0.87;
+    z *= 0.99;
 
+    // Prominent brow ridge above eye line
+    if (z > 0.05 && y > 0.015 && y < 0.055 && Math.abs(x) < 0.085) {
+      z += 0.013 * Math.cos((x / 0.085) * (Math.PI * 0.5));
+    }
+
+    // Cheekbone fullness
+    if (z > 0.04 && y > -0.028 && y < 0.012 && Math.abs(x) > 0.04 && Math.abs(x) < 0.095) {
+      z += 0.011;
+      x *= 1.04;
+    }
+
+    // Sculpted chiseled jawline & chin
     if (y < -0.02) {
       const jawFactor = Math.min(1, (-y - 0.02) / 0.12);
-      x *= 1 - jawFactor * 0.36;
+      x *= 1 - jawFactor * 0.38;
       if (z > 0) {
-        z += jawFactor * 0.018;
+        z += jawFactor * 0.022;
       } else {
-        z *= 1 - jawFactor * 0.22;
+        z *= 1 - jawFactor * 0.24;
       }
     }
 
-    if (z > 0.07 && y > -0.02 && y < 0.05 && Math.abs(x) < 0.035) {
-      z += 0.016 * (1 - Math.abs(x) / 0.035);
+    if (z > 0.07 && y > -0.02 && y < 0.048 && Math.abs(x) < 0.032) {
+      z += 0.017 * (1 - Math.abs(x) / 0.032);
     }
 
     pos.setXYZ(i, x, y, z);
@@ -931,7 +956,7 @@ export function buildFighterRig(
 
   function buildArm(side: -1 | 1) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.235 * bulk, 0.43, 0);
+    shoulder.position.set(side * 0.238 * bulk, 0.432, 0);
     torso.add(shoulder);
 
     const armMat =
@@ -945,10 +970,10 @@ export function buildFighterRig(
         : skinMat;
 
     const deltoid = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.072 * bulk, 12, 10)),
+      trackGeo(new THREE.SphereGeometry(0.078 * bulk, 14, 10)),
       armMat,
     );
-    deltoid.scale.set(1.02, 1.18, 1.0);
+    deltoid.scale.set(1.06, 1.2, 1.04);
     deltoid.castShadow = true;
     shoulder.add(deltoid);
 
@@ -957,11 +982,14 @@ export function buildFighterRig(
         createSculptedLathe(
           [
             [0.052 * bulk, -0.27],
-            [0.064 * bulk, -0.15],
-            [0.068 * bulk, -0.05],
+            [0.062 * bulk, -0.18],
+            [0.072 * bulk, -0.1],
+            [0.069 * bulk, -0.04],
             [0.058 * bulk, 0.0],
           ],
-          14,
+          16,
+          0.98,
+          1.08,
         ),
       ),
       armMat,
@@ -971,7 +999,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai') {
       const praJiad = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.064 * bulk, 0.012, 6, 12)),
+        trackGeo(new THREE.TorusGeometry(0.066 * bulk, 0.013, 6, 12)),
         trimMat,
       );
       praJiad.rotation.x = Math.PI / 2;
@@ -984,7 +1012,7 @@ export function buildFighterRig(
     shoulder.add(elbow);
 
     const elbowJoint = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.051 * bulk, 10, 8)),
+      trackGeo(new THREE.SphereGeometry(0.052 * bulk, 10, 8)),
       armMat,
     );
     elbow.add(elbowJoint);
@@ -993,12 +1021,14 @@ export function buildFighterRig(
       trackGeo(
         createSculptedLathe(
           [
-            [0.038 * bulk, -0.24],
-            [0.048 * bulk, -0.15],
-            [0.058 * bulk, -0.06],
-            [0.05 * bulk, 0.0],
+            [0.039 * bulk, -0.24],
+            [0.047 * bulk, -0.16],
+            [0.062 * bulk, -0.075],
+            [0.054 * bulk, 0.0],
           ],
-          14,
+          16,
+          0.95,
+          1.08,
         ),
       ),
       profile.style === 'muaythai' && glovesStyle === 'default' ? skinMat : armMat,
@@ -1008,7 +1038,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai' || glovesStyle === 'titanium_gauntlets') {
       const plate = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.052 * bulk, 0.044 * bulk, 0.16, 12)),
+        trackGeo(new THREE.CylinderGeometry(0.054 * bulk, 0.045 * bulk, 0.16, 12)),
         glovesStyle === 'titanium_gauntlets' ? gloveMat : metalAccentMat,
       );
       plate.position.y = -0.13;
@@ -1016,30 +1046,39 @@ export function buildFighterRig(
     }
 
     const wristWrap = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.043 * bulk, 0.041 * bulk, 0.065, 12)),
+      trackGeo(new THREE.CylinderGeometry(0.044 * bulk, 0.042 * bulk, 0.068, 12)),
       trimMat,
     );
     wristWrap.position.y = -0.21;
     elbow.add(wristWrap);
 
     const fist = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.058 * bulk, 12, 10)),
+      trackGeo(new THREE.SphereGeometry(0.059 * bulk, 12, 10)),
       gloveMat,
     );
-    fist.scale.set(0.95, 1.15, 1.08);
-    fist.position.set(0, -0.275, 0.01);
+    fist.scale.set(0.96, 1.16, 1.1);
+    fist.position.set(0, -0.275, 0.012);
     fist.castShadow = true;
     elbow.add(fist);
 
     const knucklePad = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.032 * bulk, 0.045 * bulk, 5, 8)),
+      trackGeo(new THREE.CapsuleGeometry(0.033 * bulk, 0.046 * bulk, 5, 8)),
       gloveMat,
     );
     knucklePad.rotation.z = Math.PI / 2;
-    knucklePad.position.set(0, -0.285, 0.038);
+    knucklePad.position.set(0, -0.285, 0.04);
     elbow.add(knucklePad);
 
-    const trail = createTrailMesh(trackGeo, trackMat, p.primary, 0.44);
+    const thumbGuard = new THREE.Mesh(
+      trackGeo(new THREE.CapsuleGeometry(0.019 * bulk, 0.036 * bulk, 4, 8)),
+      gloveMat,
+    );
+    thumbGuard.position.set(-side * 0.044 * bulk, -0.268, 0.028);
+    thumbGuard.rotation.x = 0.45;
+    thumbGuard.rotation.z = side * 0.3;
+    elbow.add(thumbGuard);
+
+    const trail = createTrailMesh(trackGeo, trackMat, p.primary, 0.48);
     trail.position.set(0, -0.27, 0.04);
     trail.rotation.y = Math.PI / 2;
     elbow.add(trail);
@@ -1052,11 +1091,11 @@ export function buildFighterRig(
 
   function buildLeg(side: -1 | 1) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.115 * bulk, -0.02, 0);
+    hip.position.set(side * 0.118 * bulk, -0.02, 0);
     hips.add(hip);
 
     const hipBall = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.088 * bulk, 12, 10)),
+      trackGeo(new THREE.SphereGeometry(0.09 * bulk, 12, 10)),
       pantsMat,
     );
     hip.add(hipBall);
@@ -1066,13 +1105,13 @@ export function buildFighterRig(
         createSculptedLathe(
           [
             [0.068 * bulk, -0.43],
-            [0.082 * bulk, -0.28],
-            [0.095 * bulk, -0.14],
-            [0.09 * bulk, 0.0],
+            [0.085 * bulk, -0.28],
+            [0.1 * bulk, -0.14],
+            [0.094 * bulk, 0.0],
           ],
-          14,
-          0.96,
-          1.05,
+          16,
+          0.97,
+          1.08,
         ),
       ),
       pantsMat,
@@ -1086,7 +1125,7 @@ export function buildFighterRig(
     hip.add(knee);
 
     const kneeJoint = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.068 * bulk, 12, 10)),
+      trackGeo(new THREE.SphereGeometry(0.069 * bulk, 12, 10)),
       pantsMat,
     );
     knee.add(kneeJoint);
@@ -1096,13 +1135,13 @@ export function buildFighterRig(
         createSculptedLathe(
           [
             [0.044 * bulk, -0.42],
-            [0.056 * bulk, -0.28],
-            [0.072 * bulk, -0.13],
-            [0.066 * bulk, 0.0],
+            [0.058 * bulk, -0.28],
+            [0.077 * bulk, -0.135],
+            [0.068 * bulk, 0.0],
           ],
-          14,
+          16,
           0.95,
-          1.06,
+          1.1,
         ),
       ),
       pantsMat,
@@ -1112,7 +1151,7 @@ export function buildFighterRig(
     knee.add(shin);
 
     const shinGuard = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.054 * bulk, 0.048 * bulk, 0.16, 12)),
+      trackGeo(new THREE.CylinderGeometry(0.056 * bulk, 0.049 * bulk, 0.165, 12)),
       trimMat,
     );
     shinGuard.position.y = -0.3;
@@ -1123,7 +1162,7 @@ export function buildFighterRig(
     knee.add(footGroup);
 
     const heel = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(0.052 * bulk, 10, 8)),
+      trackGeo(new THREE.SphereGeometry(0.053 * bulk, 10, 8)),
       shoeMat,
     );
     heel.scale.set(0.95, 0.85, 1.15);
@@ -1132,16 +1171,23 @@ export function buildFighterRig(
     footGroup.add(heel);
 
     const forefoot = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.046 * bulk, 0.11, 5, 10)),
+      trackGeo(new THREE.CapsuleGeometry(0.047 * bulk, 0.115, 5, 10)),
       shoeMat,
     );
     forefoot.rotation.x = Math.PI / 2;
-    forefoot.scale.set(1.05, 1, 0.68);
+    forefoot.scale.set(1.06, 1, 0.68);
     forefoot.position.set(0, -0.008, 0.065);
     forefoot.castShadow = true;
     footGroup.add(forefoot);
 
-    const trail = createTrailMesh(trackGeo, trackMat, p.secondary, 0.54);
+    const soleTread = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.09 * bulk, 0.018, 0.2)),
+      trimMat,
+    );
+    soleTread.position.set(0, -0.036, 0.042);
+    footGroup.add(soleTread);
+
+    const trail = createTrailMesh(trackGeo, trackMat, p.secondary, 0.58);
     trail.position.set(0, -0.42, 0.07);
     trail.rotation.y = Math.PI / 2;
     knee.add(trail);
@@ -1187,10 +1233,12 @@ export function buildFighterRig(
 
 export type RigPoseState =
   | 'idle'
+  | 'intro'
   | 'walkFwd'
   | 'walkBack'
   | 'sidestep'
   | 'guard'
+  | 'guardHit'
   | 'jump'
   | 'jabLeft'
   | 'crossRight'
@@ -1211,16 +1259,31 @@ export type RigPoseState =
   | 'knockdown'
   | 'victory';
 
+// Smooth 3-stage martial arts curve: quick anticipation pullback (-0.28..0), explosive snap (1.0), crisp recovery (0)
+function strikeCurve(progress: number, peakAt = 0.34): number {
+  const p = THREE.MathUtils.clamp(progress, 0, 1);
+  if (p < peakAt * 0.45) {
+    const u = p / (peakAt * 0.45);
+    return -0.25 * Math.sin(u * Math.PI);
+  }
+  if (p < peakAt) {
+    const u = (p - peakAt * 0.45) / (peakAt * 0.55);
+    return Math.sin(u * (Math.PI * 0.5));
+  }
+  const rec = (p - peakAt) / Math.max(0.01, 1 - peakAt);
+  return Math.cos(rec * (Math.PI * 0.5));
+}
+
 function setTrail(mesh: THREE.Mesh, active: boolean, intensity: number, spin: number, colorHex?: number) {
   mesh.visible = active && intensity > 0.03;
   if (!mesh.visible) return;
   const mat = mesh.material as THREE.MeshBasicMaterial;
-  mat.opacity = Math.min(0.65, intensity * 0.72);
+  mat.opacity = Math.min(0.75, intensity * 0.8);
   if (colorHex !== undefined) {
     mat.color.setHex(colorHex);
   }
   mesh.rotation.z = spin;
-  mesh.scale.setScalar(0.85 + intensity * 0.45);
+  mesh.scale.setScalar(0.88 + intensity * 0.52);
 }
 
 export function applyFighterPose(
@@ -1275,63 +1338,85 @@ export function applyFighterPose(
 
   if (state === 'idle') {
     const breath = Math.sin(t * 3.6);
-    const bounce = Math.sin(t * 5.8);
+    const bounce = Math.sin(t * 6.0);
     const sway = Math.cos(t * 2.5);
-    hipsY = 0.93 + bounce * 0.018;
-    hipsRy = style === 'capoeira' ? sway * 0.28 : 0.32 + sway * 0.04;
-    torsoRx = 0.09 + breath * 0.028;
-    torsoRy = style === 'capoeira' ? -sway * 0.2 : -0.16;
+    const isLowShinobi = style === 'kunoichi';
+    const isHighKick = style === 'taekwondo' || style === 'capoeira';
+    const isHeavy = style === 'lucha' || style === 'dambeBrawler' || style === 'muaythai';
+
+    hipsY = (isLowShinobi ? 0.87 : isHeavy ? 0.9 : 0.93) + bounce * (isHighKick ? 0.025 : 0.017);
+    hipsRy = style === 'capoeira' ? sway * 0.3 : isHighKick ? 0.42 + sway * 0.06 : 0.32 + sway * 0.04;
+    torsoRx = (isLowShinobi ? 0.22 : 0.09) + breath * 0.028;
+    torsoRy = style === 'capoeira' ? -sway * 0.22 : -0.16;
     headRx = -0.05 - breath * 0.02;
-    headRy = -hipsRy * 0.45;
-    lShX = -0.88 + bounce * 0.06;
-    rShX = -1.04 - bounce * 0.06;
-    lElX = -1.48;
-    rElX = -1.58;
-    lHipX = -0.3 + sway * (style === 'capoeira' ? 0.14 : 0.03);
-    rHipX = 0.24 - sway * (style === 'capoeira' ? 0.14 : 0.03);
-    lKneeX = 0.44;
-    rKneeX = 0.38;
+    headRy = -hipsRy * 0.48;
+    lShX = (isHeavy ? -1.04 : -0.88) + bounce * 0.06;
+    rShX = (isHeavy ? -1.16 : -1.04) - bounce * 0.06;
+    lElX = isHeavy ? -1.68 : -1.48;
+    rElX = isHeavy ? -1.72 : -1.58;
+    lHipX = (isLowShinobi ? -0.44 : -0.3) + sway * (style === 'capoeira' ? 0.15 : 0.03);
+    rHipX = (isLowShinobi ? 0.32 : 0.24) - sway * (style === 'capoeira' ? 0.15 : 0.03);
+    lKneeX = isLowShinobi ? 0.68 : 0.44;
+    rKneeX = isLowShinobi ? 0.56 : 0.38;
+  } else if (state === 'intro') {
+    const salute = Math.sin(Math.min(1, progress * 1.2) * Math.PI);
+    hipsY = 0.95;
+    hipsRy = 0.18;
+    torsoRx = 0.04 + salute * 0.14;
+    headRx = 0.08 * salute;
+    lShX = -0.9 - salute * 0.55;
+    lShZ = 0.18 - salute * 0.32;
+    lElX = -1.55 - salute * 0.25;
+    rShX = -1.0 - salute * 0.55;
+    rShZ = -0.18 + salute * 0.32;
+    rElX = -1.55 - salute * 0.25;
+    lHipX = -0.16;
+    rHipX = 0.16;
+    lKneeX = 0.28;
+    rKneeX = 0.28;
+    snapSpeed = 14;
   } else if (state === 'walkFwd' || state === 'walkBack') {
     const dir = state === 'walkFwd' ? 1 : -1;
-    const cycle = Math.sin(t * 9.8 * dir);
-    const lift = Math.abs(Math.cos(t * 9.8));
-    hipsY = 0.92 + lift * 0.025;
-    hipsRy = 0.2 + cycle * 0.08;
-    torsoRx = dir > 0 ? 0.14 : -0.03;
-    torsoRy = -cycle * 0.12;
+    const cycle = Math.sin(t * 10.4 * dir);
+    const lift = Math.abs(Math.cos(t * 10.4));
+    hipsY = 0.91 + lift * 0.032;
+    hipsRy = 0.2 + cycle * 0.1;
+    torsoRx = dir > 0 ? 0.16 : -0.04;
+    torsoRy = -cycle * 0.15;
     headRy = -0.14;
-    lHipX = cycle * 0.48;
-    rHipX = -cycle * 0.48;
-    lKneeX = Math.max(0.14, -cycle * 0.48 + 0.32);
-    rKneeX = Math.max(0.14, cycle * 0.48 + 0.32);
-    lShX = -0.84 - cycle * 0.16;
-    rShX = -0.94 + cycle * 0.16;
-    snapSpeed = 20;
+    lHipX = cycle * 0.54;
+    rHipX = -cycle * 0.54;
+    lKneeX = Math.max(0.14, -cycle * 0.52 + 0.35);
+    rKneeX = Math.max(0.14, cycle * 0.52 + 0.35);
+    lShX = -0.84 - cycle * 0.2;
+    rShX = -0.94 + cycle * 0.2;
+    snapSpeed = 22;
   } else if (state === 'sidestep') {
-    hipsY = 0.89 + Math.sin(progress * Math.PI) * 0.07;
-    torsoRx = 0.16;
-    hipsRz = Math.sin(progress * Math.PI) * 0.14;
-    lHipX = -0.38;
-    rHipX = 0.28;
-    lKneeX = 0.62;
+    hipsY = 0.88 + Math.sin(progress * Math.PI) * 0.08;
+    torsoRx = 0.18;
+    hipsRz = Math.sin(progress * Math.PI) * 0.18;
+    lHipX = -0.4;
+    rHipX = 0.3;
+    lKneeX = 0.65;
+    rKneeX = 0.6;
+    snapSpeed = 26;
+  } else if (state === 'guard' || state === 'guardHit') {
+    const recoil = state === 'guardHit' ? Math.sin(Math.min(1, progress) * Math.PI) : 0;
+    hipsY = 0.87 - recoil * 0.03;
+    hipsRy = 0.22 - recoil * 0.12;
+    torsoRx = 0.15 - recoil * 0.18;
+    headRx = 0.08 - recoil * 0.12;
+    lShX = -1.38 - recoil * 0.15;
+    lShZ = -0.16;
+    lElX = -1.85;
+    rShX = -1.44 - recoil * 0.15;
+    rShZ = 0.16;
+    rElX = -1.88;
+    lHipX = -0.46;
+    rHipX = 0.36;
+    lKneeX = 0.68;
     rKneeX = 0.58;
-    snapSpeed = 24;
-  } else if (state === 'guard') {
-    hipsY = 0.87;
-    hipsRy = 0.22;
-    torsoRx = 0.15;
-    headRx = 0.08;
-    lShX = -1.36;
-    lShZ = -0.14;
-    lElX = -1.82;
-    rShX = -1.42;
-    rShZ = 0.14;
-    rElX = -1.86;
-    lHipX = -0.44;
-    rHipX = 0.34;
-    lKneeX = 0.66;
-    rKneeX = 0.56;
-    snapSpeed = 24;
+    snapSpeed = 28;
   } else if (state === 'jump') {
     hipsY = 0.91;
     torsoRx = 0.14;
@@ -1342,245 +1427,251 @@ export function applyFighterPose(
     lShX = -1.18;
     rShX = -1.18;
   } else if (state === 'jabLeft') {
-    const ext = Math.sin(Math.min(1, progress * 1.45) * Math.PI);
-    hipsRy = 0.24 - ext * 0.52;
-    torsoRy = -ext * 0.44;
-    torsoRx = 0.11 + ext * 0.13;
-    lShX = -0.88 - ext * 0.72;
-    lShZ = 0.18 - ext * 0.2;
-    lElX = -1.42 + ext * 1.35;
-    rShX = -1.08;
-    rElX = -1.78;
-    lHandIntensity = ext * 0.65;
-    snapSpeed = 34;
+    const ext = strikeCurve(progress, 0.32);
+    hipsRy = 0.24 - ext * 0.58;
+    torsoRy = -ext * 0.52;
+    torsoRx = 0.11 + Math.max(0, ext) * 0.16;
+    lShX = -0.88 - ext * 0.82;
+    lShZ = 0.18 - Math.max(0, ext) * 0.22;
+    lElX = -1.42 + Math.max(0, ext) * 1.38;
+    rShX = -1.1;
+    rElX = -1.8;
+    lHandIntensity = Math.max(0, ext) * 0.78;
+    snapSpeed = 38;
   } else if (state === 'crossRight') {
-    const ext = Math.sin(Math.min(1, progress * 1.35) * Math.PI);
-    hipsRy = -0.24 + ext * 0.68;
-    torsoRy = ext * 0.58;
-    torsoRx = 0.13 + ext * 0.17;
-    rShX = -0.92 - ext * 0.72;
-    rShZ = -0.18 + ext * 0.2;
-    rElX = -1.46 + ext * 1.4;
-    lShX = -1.08;
-    lElX = -1.78;
-    rHandIntensity = ext * 0.8;
-    snapSpeed = 32;
-  } else if (state === 'uppercut' || state === 'electricFist') {
-    const p = Math.min(1, progress * 1.25);
-    const crouch = p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7;
-    const thrust = Math.sin(p * Math.PI);
-    hipsY = 0.9 - crouch * 0.14 + thrust * 0.13;
-    hipsRy = 0.38 * thrust;
-    torsoRx = 0.2 - thrust * 0.42;
-    torsoRy = 0.52 * thrust;
-    rShX = -0.58 - thrust * 2.1;
-    rShZ = -0.08;
-    rElX = -1.32 + thrust * 0.95;
-    lShX = -1.18;
+    const ext = strikeCurve(progress, 0.36);
+    hipsRy = -0.24 + ext * 0.74;
+    torsoRy = ext * 0.66;
+    torsoRx = 0.13 + Math.max(0, ext) * 0.2;
+    rShX = -0.92 - ext * 0.82;
+    rShZ = -0.18 + Math.max(0, ext) * 0.22;
+    rElX = -1.46 + Math.max(0, ext) * 1.42;
+    lShX = -1.1;
     lElX = -1.8;
-    lHipX = -0.52;
-    lKneeX = 0.82;
-    rHandIntensity = thrust;
-    if (state === 'electricFist') trailColor = 0xf43f5e;
+    rHandIntensity = Math.max(0, ext) * 0.9;
     snapSpeed = 36;
+  } else if (state === 'uppercut' || state === 'electricFist') {
+    const ext = strikeCurve(progress, 0.38);
+    const crouch = progress < 0.22 ? progress / 0.22 : Math.max(0, 1 - (progress - 0.22) / 0.35);
+    const thrust = Math.max(0, ext);
+    hipsY = 0.9 - crouch * 0.18 + thrust * 0.16;
+    hipsRy = 0.44 * ext;
+    torsoRx = 0.24 - thrust * 0.48;
+    torsoRy = 0.58 * ext;
+    rShX = -0.58 - thrust * 2.18;
+    rShZ = -0.08;
+    rElX = -1.32 + thrust * 0.98;
+    lShX = -1.2;
+    lElX = -1.82;
+    lHipX = -0.54;
+    lKneeX = 0.84;
+    rHandIntensity = Math.min(1, thrust * 1.1);
+    if (state === 'electricFist') trailColor = 0xf43f5e;
+    snapSpeed = 40;
   } else if (state === 'kickLeft') {
-    const ext = Math.sin(Math.min(1, progress * 1.3) * Math.PI);
-    hipsY = 0.94 + ext * 0.05;
-    hipsRy = -0.44 * ext;
-    torsoRx = -0.16 * ext;
-    lHipX = -0.26 - ext * 1.32;
-    lKneeX = 0.44 - ext * 0.38;
-    rHipX = 0.12;
-    rKneeX = 0.2;
+    const ext = strikeCurve(progress, 0.36);
+    const k = Math.max(0, ext);
+    hipsY = 0.94 + k * 0.06;
+    hipsRy = -0.48 * ext;
+    torsoRx = -0.2 * k;
+    lHipX = -0.26 - k * 1.42;
+    lKneeX = 0.44 - k * 0.4;
+    rHipX = 0.14;
+    rKneeX = 0.22;
     lShX = -0.7;
-    rShX = -1.18;
-    lFootIntensity = ext * 0.75;
-    snapSpeed = 32;
+    rShX = -1.2;
+    lFootIntensity = k * 0.85;
+    snapSpeed = 36;
   } else if (state === 'roundhouse') {
-    const ext = Math.sin(Math.min(1, progress * 1.25) * Math.PI);
-    hipsY = 0.95 + ext * 0.07;
-    hipsRy = -1.22 * ext;
-    hipsRz = -0.36 * ext;
-    torsoRx = -0.24 * ext;
-    rHipX = -ext * 1.42;
-    rHipZ = ext * 0.52;
-    rKneeX = 0.1;
+    const ext = strikeCurve(progress, 0.38);
+    const k = Math.max(0, ext);
+    hipsY = 0.95 + k * 0.08;
+    hipsRy = -1.28 * ext;
+    hipsRz = -0.4 * k;
+    torsoRx = -0.28 * k;
+    rHipX = -k * 1.5;
+    rHipZ = k * 0.56;
+    rKneeX = 0.08;
     lShX = -0.6;
-    lShZ = 0.6 * ext;
-    rShX = -0.9;
-    rFootIntensity = ext * 0.92;
-    snapSpeed = 30;
+    lShZ = 0.65 * k;
+    rShX = -0.92;
+    rFootIntensity = k * 0.96;
+    snapSpeed = 34;
   } else if (state === 'lowSweep') {
-    const ext = Math.sin(Math.min(1, progress * 1.25) * Math.PI);
-    hipsY = 0.92 - ext * 0.42;
-    hipsRy = progress * Math.PI * 1.85;
-    torsoRx = 0.36 * ext;
-    lHipX = -0.92 * ext;
-    lHipZ = -0.62 * ext;
+    const ext = Math.sin(Math.min(1, progress * 1.2) * Math.PI);
+    hipsY = 0.92 - ext * 0.45;
+    hipsRy = progress * Math.PI * 1.9;
+    torsoRx = 0.38 * ext;
+    lHipX = -0.96 * ext;
+    lHipZ = -0.64 * ext;
     lKneeX = 0.12;
     rHipX = 0.24;
-    rKneeX = 1.22 * ext;
-    lFootIntensity = ext * 0.85;
-    snapSpeed = 28;
+    rKneeX = 1.24 * ext;
+    lFootIntensity = ext * 0.9;
+    snapSpeed = 30;
   } else if (state === 'spinningKick') {
     const ext = Math.sin(progress * Math.PI);
-    hipsY = 0.94 + ext * 0.22;
-    hipsRy = progress * Math.PI * 2.2;
-    hipsRz = -0.4 * ext;
-    torsoRx = -0.22 * ext;
-    rHipX = -1.32 * ext;
-    rHipZ = 0.52 * ext;
+    hipsY = 0.94 + ext * 0.26;
+    hipsRy = progress * Math.PI * 2.25;
+    hipsRz = -0.44 * ext;
+    torsoRx = -0.24 * ext;
+    rHipX = -1.38 * ext;
+    rHipZ = 0.54 * ext;
     rKneeX = 0.08;
     lHipX = 0.24 * ext;
-    lKneeX = 0.52 * ext;
-    rFootIntensity = ext;
+    lKneeX = 0.54 * ext;
+    rFootIntensity = Math.min(1, ext * 1.1);
     trailColor = 0xf59e0b;
-    snapSpeed = 34;
+    snapSpeed = 36;
   } else if (state === 'lariat') {
     const ext = Math.sin(progress * Math.PI);
-    hipsY = 0.94 + ext * 0.09;
-    hipsRy = progress * Math.PI * 2.0;
-    torsoRx = 0.2 * ext;
-    rShX = -1.52 * ext;
-    rShZ = -1.1 * ext;
-    rElX = -0.15;
-    lShX = -1.42 * ext;
-    lShZ = 0.92 * ext;
-    lElX = -0.2;
+    hipsY = 0.94 + ext * 0.11;
+    hipsRy = progress * Math.PI * 2.05;
+    torsoRx = 0.22 * ext;
+    rShX = -1.55 * ext;
+    rShZ = -1.14 * ext;
+    rElX = -0.14;
+    lShX = -1.46 * ext;
+    lShZ = 0.95 * ext;
+    lElX = -0.18;
     rHandIntensity = ext;
     lHandIntensity = ext;
     trailColor = 0xf59e0b;
-    snapSpeed = 32;
+    snapSpeed = 34;
   } else if (state === 'counterParry') {
-    const ext = Math.sin(progress * Math.PI);
-    hipsY = 0.89 + ext * 0.05;
-    hipsRy = -0.35 + ext * 0.85;
-    torsoRx = 0.14;
-    lShX = -1.25;
+    const ext = strikeCurve(progress, 0.35);
+    const k = Math.max(0, ext);
+    hipsY = 0.89 + k * 0.06;
+    hipsRy = -0.35 + k * 0.92;
+    torsoRx = 0.15;
+    lShX = -1.28;
     lShZ = -0.25;
-    lElX = -1.65;
-    rShX = -1.1 - ext * 0.85;
+    lElX = -1.68;
+    rShX = -1.1 - k * 0.92;
     rShZ = -0.15;
-    rElX = -1.35 + ext * 1.25;
-    rHandIntensity = ext * 0.95;
-    lHandIntensity = 0.35;
+    rElX = -1.35 + k * 1.28;
+    rHandIntensity = k * 0.98;
+    lHandIntensity = 0.38;
     trailColor = 0x38bdf8;
-    snapSpeed = 36;
+    snapSpeed = 38;
   } else if (state === 'finisherBurst') {
     const p = Math.min(1, progress);
     const wind = Math.sin(p * Math.PI);
-    hipsY = 0.95 + wind * 0.25;
-    hipsRy = p * Math.PI * 2.4;
-    torsoRx = -0.18 * wind;
-    rShX = -0.8 - wind * 2.15;
-    rShZ = -0.55 * wind;
-    rElX = -1.1 + wind * 0.95;
-    lShX = -1.2;
-    rHipX = -1.15 * wind;
-    rHandIntensity = Math.max(0.5, wind);
-    rFootIntensity = Math.max(0.5, wind);
+    hipsY = 0.95 + wind * 0.28;
+    hipsRy = p * Math.PI * 2.5;
+    torsoRx = -0.2 * wind;
+    rShX = -0.8 - wind * 2.2;
+    rShZ = -0.58 * wind;
+    rElX = -1.1 + wind * 1.0;
+    lShX = -1.24;
+    rHipX = -1.2 * wind;
+    rHandIntensity = Math.max(0.55, wind);
+    rFootIntensity = Math.max(0.55, wind);
     trailColor = 0xfacc15;
-    snapSpeed = 38;
+    snapSpeed = 40;
   } else if (state === 'jumpKick') {
     hipsY = 1.02;
-    hipsRy = -0.44;
-    torsoRx = -0.32;
-    rHipX = -1.42;
+    hipsRy = -0.46;
+    torsoRx = -0.34;
+    rHipX = -1.46;
     rKneeX = 0.1;
     lHipX = -0.48;
-    lKneeX = 1.32;
-    rFootIntensity = 0.82;
-    snapSpeed = 30;
+    lKneeX = 1.34;
+    rFootIntensity = 0.86;
+    snapSpeed = 32;
   } else if (state === 'throwStart') {
     const slam = Math.sin(progress * Math.PI);
-    hipsY = 0.88 - slam * 0.14;
-    hipsRy = -0.4 + progress * 1.45;
-    torsoRx = 0.35 + slam * 0.35;
-    torsoRy = 0.45 * slam;
-    lShX = -1.55;
-    lShZ = 0.32;
+    hipsY = 0.88 - slam * 0.18;
+    hipsRy = -0.42 + progress * 1.65;
+    torsoRx = 0.36 + slam * 0.42;
+    torsoRy = 0.52 * slam;
+    lShX = -1.6;
+    lShZ = 0.34;
     lElX = -0.45;
-    rShX = -1.55;
-    rShZ = -0.32;
+    rShX = -1.6;
+    rShZ = -0.34;
     rElX = -0.45;
-    lHipX = -0.58;
-    lKneeX = 0.85;
-    rHipX = 0.36;
-    lHandIntensity = slam * 0.9;
-    rHandIntensity = slam * 0.9;
-    trailColor = 0xf97316;
-    snapSpeed = 30;
-  } else if (state === 'thrown') {
-    hipsY = 0.98 + Math.sin(progress * Math.PI) * 0.35;
-    hipsRx = -progress * Math.PI * 1.35;
-    torsoRx = -0.4;
-    lShZ = 0.9;
-    rShZ = -0.9;
     lHipX = -0.6;
-    rHipX = -0.4;
-    snapSpeed = 24;
+    lKneeX = 0.88;
+    rHipX = 0.38;
+    lHandIntensity = slam * 0.95;
+    rHandIntensity = slam * 0.95;
+    trailColor = 0xf97316;
+    snapSpeed = 32;
+  } else if (state === 'thrown') {
+    hipsY = 0.98 + Math.sin(progress * Math.PI) * 0.42;
+    hipsRx = -progress * Math.PI * 1.45;
+    torsoRx = -0.44;
+    lShZ = 0.95;
+    rShZ = -0.95;
+    lHipX = -0.62;
+    rHipX = -0.42;
+    snapSpeed = 26;
   } else if (state === 'hitstun') {
-    const recoil = Math.sin(Math.min(1, progress * 1.5) * Math.PI);
-    hipsY = 0.9;
-    torsoRx = -0.44 * recoil;
-    torsoRy = -0.28 * recoil;
-    headRx = -0.42 * recoil;
+    const recoil = Math.sin(Math.min(1, progress * 1.45) * Math.PI);
+    hipsY = 0.89;
+    torsoRx = -0.48 * recoil;
+    torsoRy = -0.32 * recoil;
+    headRx = -0.48 * recoil;
     lShX = -0.45;
-    lShZ = 0.62 * recoil;
+    lShZ = 0.68 * recoil;
     rShX = -0.45;
-    rShZ = -0.62 * recoil;
+    rShZ = -0.68 * recoil;
     lElX = -0.6;
     rElX = -0.6;
-    snapSpeed = 28;
+    snapSpeed = 30;
   } else if (state === 'juggled') {
     hipsY = 0.93;
-    hipsRx = -0.88;
-    torsoRx = -0.42;
-    headRx = -0.34;
-    lShX = -0.3;
-    lShZ = 0.85;
-    rShX = -0.3;
-    rShZ = -0.85;
-    lHipX = -0.58;
-    rHipX = -0.28;
-    lKneeX = 0.78;
-    rKneeX = 0.48;
-    snapSpeed = 18;
+    hipsRx = -0.94;
+    torsoRx = -0.46;
+    headRx = -0.36;
+    lShX = -0.28;
+    lShZ = 0.9;
+    rShX = -0.28;
+    rShZ = -0.9;
+    lHipX = -0.62;
+    rHipX = -0.3;
+    lKneeX = 0.82;
+    rKneeX = 0.5;
+    snapSpeed = 20;
   } else if (state === 'knockdown') {
-    hipsY = 0.2;
-    hipsRx = -Math.PI / 2 + 0.06;
-    torsoRx = 0.1;
-    headRx = 0.18;
+    // Airborne tumble -> ground bounce -> prone sprawl
+    const p = THREE.MathUtils.clamp(progress, 0, 1);
+    const bounce = p > 0.45 && p < 0.78 ? Math.sin(((p - 0.45) / 0.33) * Math.PI) * 0.14 : 0;
+    hipsY = (p < 0.45 ? THREE.MathUtils.lerp(0.74, 0.19, p / 0.45) : 0.2) + bounce;
+    hipsRx = p < 0.45 ? THREE.MathUtils.lerp(-0.65, -Math.PI / 2 + 0.06, p / 0.45) : -Math.PI / 2 + 0.06;
+    torsoRx = 0.12 - bounce * 0.4;
+    headRx = 0.2;
     lShX = -0.24;
-    lShZ = 0.68;
+    lShZ = 0.72;
     rShX = -0.24;
-    rShZ = -0.68;
+    rShZ = -0.72;
     lElX = -0.22;
     rElX = -0.22;
-    lHipX = 0.12;
-    rHipX = -0.08;
+    lHipX = 0.14;
+    rHipX = -0.1;
     lKneeX = 0.18;
     rKneeX = 0.12;
-    snapSpeed = 14;
+    snapSpeed = 16;
   } else if (state === 'victory') {
-    const pulse = Math.sin(t * 3.0);
-    if (style === 'lucha' || style === 'muaythai') {
+    const pulse = Math.sin(t * 3.2);
+    if (style === 'lucha' || style === 'muaythai' || style === 'dambeBrawler') {
       hipsY = 0.96;
-      hipsRy = 0.1;
+      hipsRy = 0.12;
       torsoRx = -0.1;
-      rShX = -2.6 + pulse * 0.04;
-      rShZ = -0.32;
+      rShX = -2.62 + pulse * 0.05;
+      rShZ = -0.34;
       rElX = -0.2;
-      lShX = -2.6 - pulse * 0.04;
-      lShZ = 0.32;
+      lShX = -2.62 - pulse * 0.05;
+      lShZ = 0.34;
       lElX = -0.2;
       lHipX = -0.16;
       rHipX = 0.16;
     } else if (style === 'taekwondo' || style === 'kunoichi') {
       hipsY = 0.95;
-      hipsRy = 0.3;
+      hipsRy = 0.32;
       torsoRx = -0.05;
-      rShX = -1.6;
+      rShX = -1.62;
       rShZ = -0.38;
       rElX = -0.9;
       lShX = -0.45;
@@ -1601,8 +1692,8 @@ export function applyFighterPose(
       hipsY = 0.95;
       hipsRy = 0.24;
       torsoRx = -0.08;
-      rShX = -2.6 + pulse * 0.04;
-      rShZ = -0.2;
+      rShX = -2.6 + pulse * 0.05;
+      rShZ = -0.22;
       rElX = -0.24;
       lShX = -0.35;
       lShZ = 0.32;

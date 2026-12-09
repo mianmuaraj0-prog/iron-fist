@@ -1,6 +1,7 @@
 import {
   ACHIEVEMENTS,
   COSMETIC_ITEMS,
+  CURRENCY_EXCHANGE_OFFERS,
   CosmeticSlot,
   DAILY_MISSIONS,
   DAILY_REWARDS,
@@ -897,6 +898,50 @@ export function getEquippedCosmetics(
   return progress.equippedCosmetics[fighterId] || {};
 }
 
+export function purchaseCurrencyOffer(
+  current: SaveData,
+  offerId: string,
+): { next: SaveData; success: boolean; reason?: string } {
+  const offer = CURRENCY_EXCHANGE_OFFERS.find((o) => o.id === offerId);
+  if (!offer) return { next: current, success: false, reason: 'Offer not found' };
+
+  const p = current.progress;
+  if (offer.costCurrency === 'gold' && p.coins < offer.costAmount) {
+    return { next: current, success: false, reason: 'Not enough Gold' };
+  }
+  if (offer.costCurrency === 'points' && p.points < offer.costAmount) {
+    return { next: current, success: false, reason: 'Not enough Points' };
+  }
+  if (offer.costCurrency === 'gems' && p.gems < offer.costAmount) {
+    return { next: current, success: false, reason: 'Not enough Gems' };
+  }
+
+  const nextCoins =
+    (offer.costCurrency === 'gold' ? p.coins - offer.costAmount : p.coins) +
+    (offer.grantGold || 0);
+  const nextGems =
+    (offer.costCurrency === 'gems' ? p.gems - offer.costAmount : p.gems) +
+    (offer.grantGems || 0);
+  const nextPoints =
+    (offer.costCurrency === 'points' ? p.points - offer.costAmount : p.points) +
+    (offer.grantPoints || 0);
+
+  const next: SaveData = {
+    ...current,
+    progress: {
+      ...p,
+      coins: nextCoins,
+      gems: nextGems,
+      points: nextPoints,
+      spinTickets: p.spinTickets + (offer.grantTickets || 0),
+      rageBoostCharges: p.rageBoostCharges + (offer.grantRageCharges || 0),
+      doubleRewardMatches: p.doubleRewardMatches + (offer.grantDoubleMatches || 0),
+    },
+  };
+  persistSaveData(next);
+  return { next, success: true };
+}
+
 export interface MatchOutcomeSummary {
   next: SaveData;
   earnedCoins: number;
@@ -905,6 +950,10 @@ export interface MatchOutcomeSummary {
   earnedXp: number;
   levelsGained: number;
   levelUpGold: number;
+  baseCoins: number;
+  comboBonusCoins: number;
+  stageCoins: number;
+  stageGems: number;
 }
 
 export function applyMatchOutcome(
@@ -917,6 +966,7 @@ export function applyMatchOutcome(
     playMode: 'arcade' | 'versus' | 'practice' | 'tournament';
     difficulty: Difficulty;
     stageGoldCollected: number;
+    stageGemsCollected?: number;
     stagePointsCollected: number;
     stageXpCollected: number;
     itemsCollectedCount: number;
@@ -949,6 +999,10 @@ export function applyMatchOutcome(
       earnedXp: 0,
       levelsGained: 0,
       levelUpGold: 0,
+      baseCoins: 0,
+      comboBonusCoins: 0,
+      stageCoins: 0,
+      stageGems: 0,
     };
   }
 
@@ -958,13 +1012,18 @@ export function applyMatchOutcome(
     : opts.playMode === 'tournament' && opts.won
       ? 55
       : 0;
-  const baseCoins = (opts.won ? 85 + diffBonus : 35) + tourneyBonus;
-  const comboBonus = Math.min(70, opts.maxCombo * 6);
+  const rawBaseCoins = (opts.won ? 85 + diffBonus : 35) + tourneyBonus;
+  const rawComboBonus = Math.min(70, opts.maxCombo * 6);
   const multiplier = current.progress.doubleRewardMatches > 0 ? 2 : 1;
 
-  const earnedCoins = (baseCoins + comboBonus + opts.stageGoldCollected) * multiplier;
+  const baseCoins = rawBaseCoins * multiplier;
+  const comboBonusCoins = rawComboBonus * multiplier;
+  const stageCoins = opts.stageGoldCollected * multiplier;
+  const stageGems = opts.stageGemsCollected || 0;
+
+  const earnedCoins = baseCoins + comboBonusCoins + stageCoins;
   const earnedGems =
-    (opts.tournamentGrandWin ? (opts.tournamentRewardGems ?? 8) : opts.won ? 1 : 0);
+    (opts.tournamentGrandWin ? (opts.tournamentRewardGems ?? 8) : opts.won ? 1 : 0) + stageGems;
   const earnedPoints =
     ((opts.won ? 115 : 40) +
       opts.maxCombo * 10 +
@@ -1035,6 +1094,10 @@ export function applyMatchOutcome(
     earnedXp,
     levelsGained: leveled.levelsGained,
     levelUpGold: leveled.levelUpGold,
+    baseCoins,
+    comboBonusCoins,
+    stageCoins,
+    stageGems,
   };
 }
 

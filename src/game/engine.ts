@@ -74,6 +74,7 @@ export interface BattleHudSnapshot {
   fps: number;
   qualityTier: 'low' | 'medium' | 'high';
   matchGoldCollected: number;
+  matchGemsCollected: number;
   matchPointsCollected: number;
   matchXpCollected: number;
   matchItemsCollected: number;
@@ -143,6 +144,38 @@ interface ShockwaveRing {
   active: boolean;
 }
 
+interface SlashArcEffect {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
+  active: boolean;
+}
+
+const STAGE_LIGHTING: Record<
+  StageId,
+  {
+    hemiSky: number;
+    hemiGround: number;
+    keyColor: number;
+    keyInt: number;
+    rimColor: number;
+    rimInt: number;
+    exposure: number;
+    bloomStrength: number;
+  }
+> = {
+  temple: { hemiSky: 0x93c5fd, hemiGround: 0x291a16, keyColor: 0xffdfb8, keyInt: 2.45, rimColor: 0xf43f5e, rimInt: 1.75, exposure: 1.18, bloomStrength: 0.22 },
+  rooftop: { hemiSky: 0x93c5fd, hemiGround: 0x1e293b, keyColor: 0xe2e8f0, keyInt: 2.35, rimColor: 0x38bdf8, rimInt: 1.85, exposure: 1.15, bloomStrength: 0.25 },
+  arena: { hemiSky: 0xbae6fd, hemiGround: 0x0f172a, keyColor: 0xffffff, keyInt: 2.75, rimColor: 0x38bdf8, rimInt: 1.95, exposure: 1.22, bloomStrength: 0.26 },
+  desert: { hemiSky: 0xfed7aa, hemiGround: 0x451a03, keyColor: 0xfff0d4, keyInt: 2.85, rimColor: 0xf97316, rimInt: 1.55, exposure: 1.24, bloomStrength: 0.2 },
+  forest: { hemiSky: 0xa7f3d0, hemiGround: 0x064e3b, keyColor: 0xecfdf5, keyInt: 2.3, rimColor: 0x34d399, rimInt: 1.7, exposure: 1.16, bloomStrength: 0.2 },
+  industrial: { hemiSky: 0xfdba74, hemiGround: 0x1c1917, keyColor: 0xffedd5, keyInt: 2.45, rimColor: 0xf97316, rimInt: 1.95, exposure: 1.18, bloomStrength: 0.28 },
+  neoncity: { hemiSky: 0xc4b5fd, hemiGround: 0x090514, keyColor: 0xe0f2fe, keyInt: 2.15, rimColor: 0xe879f9, rimInt: 2.25, exposure: 1.22, bloomStrength: 0.36 },
+  dojo: { hemiSky: 0xfde68a, hemiGround: 0x291509, keyColor: 0xfffbeb, keyInt: 2.5, rimColor: 0xf59e0b, rimInt: 1.65, exposure: 1.18, bloomStrength: 0.2 },
+  cricketground: { hemiSky: 0xbfdbfe, hemiGround: 0x052e16, keyColor: 0xffffff, keyInt: 2.8, rimColor: 0x60a5fa, rimInt: 1.7, exposure: 1.24, bloomStrength: 0.22 },
+  stadium: { hemiSky: 0xfef08a, hemiGround: 0x064e3b, keyColor: 0xffffff, keyInt: 2.85, rimColor: 0xfacc15, rimInt: 1.85, exposure: 1.25, bloomStrength: 0.24 },
+};
+
 const ARENA_RADIUS = 8.4;
 const GRAVITY = 23.5;
 
@@ -197,7 +230,10 @@ export class FightingGameEngine {
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private motionBlurPass: ShaderPass | null = null;
+  private hemiLight!: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
+  private rimLight!: THREE.DirectionalLight;
+  private fillLight!: THREE.DirectionalLight;
   private impactFlashLight: THREE.PointLight;
   private isSoftwareGl: boolean;
   private arena: ArenaHandle | null = null;
@@ -210,6 +246,8 @@ export class FightingGameEngine {
   private sparkGeo: THREE.BufferGeometry;
   private shockwaves: ShockwaveRing[] = [];
   private shockwaveGeo: THREE.BufferGeometry;
+  private slashArcs: SlashArcEffect[] = [];
+  private slashArcGeo: THREE.BufferGeometry;
 
   private screenMode: GameScreenMode = 'title';
   private playMode: PlayMode = 'arcade';
@@ -236,6 +274,7 @@ export class FightingGameEngine {
   private practiceHealTimer = 0;
 
   private matchGoldCollected = 0;
+  private matchGemsCollected = 0;
   private matchPointsCollected = 0;
   private matchXpCollected = 0;
   private matchItemsCollected = 0;
@@ -319,8 +358,8 @@ export class FightingGameEngine {
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 160);
     this.camera.position.set(0, 2.5, 8.2);
 
-    const hemi = new THREE.HemisphereLight(0x93c5fd, 0x1e1b2e, 0.85);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e1b2e, 0.85);
+    this.scene.add(this.hemiLight);
 
     this.keyLight = new THREE.DirectionalLight(0xffeedd, 2.5);
     this.keyLight.position.set(5.5, 11.5, 6.5);
@@ -336,13 +375,13 @@ export class FightingGameEngine {
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x60a5fa, 1.55);
-    rimLight.position.set(-4.5, 6.5, -8.5);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0x60a5fa, 1.55);
+    this.rimLight.position.set(-4.5, 6.5, -8.5);
+    this.scene.add(this.rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.72);
-    fillLight.position.set(-5.8, 3.6, 5.4);
-    this.scene.add(fillLight);
+    this.fillLight = new THREE.DirectionalLight(0xdbeafe, 0.72);
+    this.fillLight.position.set(-5.8, 3.6, 5.4);
+    this.scene.add(this.fillLight);
 
     this.impactFlashLight = new THREE.PointLight(0xfef08a, 0, 7.5, 1.6);
     this.scene.add(this.impactFlashLight);
@@ -388,6 +427,26 @@ export class FightingGameEngine {
         life: 0,
         maxLife: 0.25,
         maxScale: 2.5,
+        active: false,
+      });
+    }
+
+    this.slashArcGeo = new THREE.TorusGeometry(0.88, 0.042, 6, 16, Math.PI * 0.85);
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(this.slashArcGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.slashArcs.push({
+        mesh,
+        life: 0,
+        maxLife: 0.2,
         active: false,
       });
     }
@@ -456,6 +515,7 @@ export class FightingGameEngine {
     this.keyLight.castShadow = shadowsOn;
 
     this.useComposer = !this.isSoftwareGl && tier === 'high' && this.composer !== null;
+    this.arena?.setReflectionsEnabled(!this.isSoftwareGl && tier === 'high');
 
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
@@ -597,11 +657,26 @@ export class FightingGameEngine {
     }
     this.scene.background = new THREE.Color(stage.fogColor);
     this.scene.fog = new THREE.FogExp2(stage.fogColor, 0.02);
+
+    const lightProfile = STAGE_LIGHTING[stage.id];
+    this.hemiLight.color.setHex(lightProfile.hemiSky);
+    this.hemiLight.groundColor.setHex(lightProfile.hemiGround);
+    this.keyLight.color.setHex(lightProfile.keyColor);
+    this.keyLight.intensity = lightProfile.keyInt;
+    this.rimLight.color.setHex(lightProfile.rimColor);
+    this.rimLight.intensity = lightProfile.rimInt;
+    this.fillLight.color.setHex(lightProfile.hemiSky);
+    this.renderer.toneMappingExposure = lightProfile.exposure;
+    if (this.bloomPass) {
+      this.bloomPass.strength = lightProfile.bloomStrength;
+    }
+
     this.arena = buildArena(
       stage,
       this.renderer.capabilities.getMaxAnisotropy(),
       this.isSoftwareGl,
     );
+    this.arena.setReflectionsEnabled(!this.isSoftwareGl && this.resolvedQuality === 'high');
     this.scene.add(this.arena.group);
     this.emitHud();
   }
@@ -640,6 +715,7 @@ export class FightingGameEngine {
     this.p1.hitsLanded = 0;
     this.p2.hitsLanded = 0;
     this.matchGoldCollected = 0;
+    this.matchGemsCollected = 0;
     this.matchPointsCollected = 0;
     this.matchXpCollected = 0;
     this.matchItemsCollected = 0;
@@ -877,6 +953,7 @@ export class FightingGameEngine {
     this.arena?.update(dt, this.elapsed);
     this.updateSparks(dt);
     this.updateShockwaves(dt);
+    this.updateSlashArcs(dt);
 
     if (this.pickupToastTimer > 0) {
       this.pickupToastTimer -= dt;
@@ -993,6 +1070,17 @@ export class FightingGameEngine {
     this.checkCombatHits(this.p1, this.p2);
     this.checkCombatHits(this.p2, this.p1);
 
+    if (this.phase === 'fight') {
+      const intense =
+        this.p1.hp <= this.p1.maxHp * 0.35 ||
+        this.p2.hp <= this.p2.maxHp * 0.35 ||
+        this.p1.rageMeter >= 100 ||
+        this.p2.rageMeter >= 100;
+      soundEngine.setCombatIntensity(intense);
+    } else {
+      soundEngine.setCombatIntensity(false);
+    }
+
     const picked = this.collectibles.update(
       simDt,
       this.elapsed,
@@ -1010,6 +1098,7 @@ export class FightingGameEngine {
       }
       if (picked.collectorSide === 1) {
         this.matchGoldCollected += picked.gold;
+        this.matchGemsCollected += picked.gems;
         this.matchPointsCollected += picked.points;
         this.matchXpCollected += picked.xp;
         this.matchItemsCollected += 1;
@@ -1629,6 +1718,11 @@ export class FightingGameEngine {
       pose = 'victory';
     } else if (f.hp <= 0 || f.knockdownTimer > 0) {
       pose = 'knockdown';
+      if (f.hp <= 0) {
+        progress = this.phase === 'ko' ? Math.min(1, Math.max(0, (2.2 - this.phaseTimer) / 1.15)) : 1;
+      } else {
+        progress = 1 - Math.min(1, f.knockdownTimer / 0.9);
+      }
     } else if (f.thrownTimer > 0) {
       pose = 'thrown';
       progress = 1 - Math.min(1, f.thrownTimer / 0.55);
@@ -1641,9 +1735,15 @@ export class FightingGameEngine {
       pose = f.activeMove.animType;
       const total = f.activeMove.startup + f.activeMove.active + f.activeMove.recovery;
       progress = Math.min(1, f.moveTimer / total);
+    } else if (this.phase === 'intro') {
+      pose = 'intro';
+      progress = 1 - Math.min(1, Math.max(0, this.phaseTimer / 1.45));
     } else if (f.y > 0.08) {
       pose = 'jump';
-    } else if (f.guarding || f.blockstunTimer > 0) {
+    } else if (f.blockstunTimer > 0) {
+      pose = 'guardHit';
+      progress = 1 - Math.min(1, f.blockstunTimer / 0.22);
+    } else if (f.guarding) {
       pose = 'guard';
     } else if (f.sidestepTimer > 0) {
       pose = 'sidestep';
@@ -1901,16 +2001,23 @@ export class FightingGameEngine {
       sparkColor,
       move.soundWeight === 'light' ? 10 : 20,
     );
-    if (move.soundWeight !== 'light' || isCounter) {
+    if (move.soundWeight !== 'light' || isCounter || isFinisher) {
       this.spawnShockwave(
         sparkX,
         sparkY,
         sparkZ,
         sparkColor,
-        move.soundWeight === 'electric' ? 3.4 : 2.5,
+        isFinisher ? 4.2 : move.soundWeight === 'electric' ? 3.4 : 2.5,
         false,
       );
-      this.triggerImpactLight(sparkX, sparkY, sparkZ, sparkColor, 6.5);
+      this.spawnSlashArc(
+        sparkX,
+        sparkY,
+        sparkZ,
+        sparkColor,
+        att.facing,
+      );
+      this.triggerImpactLight(sparkX, sparkY, sparkZ, sparkColor, isFinisher ? 9.0 : 6.5);
     }
 
     this.emitHud();
@@ -2008,7 +2115,75 @@ export class FightingGameEngine {
     }
   }
 
+  private spawnSlashArc(
+    x: number,
+    y: number,
+    z: number,
+    colorHex: number,
+    facing: 1 | -1,
+  ) {
+    for (let i = 0; i < this.slashArcs.length; i++) {
+      const sa = this.slashArcs[i];
+      if (!sa.active) {
+        sa.active = true;
+        sa.life = 0;
+        sa.maxLife = 0.22;
+        sa.mesh.visible = true;
+        sa.mesh.position.set(x, y, z + 0.14);
+        sa.mesh.rotation.set(
+          (Math.random() - 0.5) * 0.85,
+          facing === 1 ? 0.2 : Math.PI - 0.2,
+          (Math.random() - 0.5) * 1.4,
+        );
+        sa.mesh.scale.setScalar(0.55);
+        (sa.mesh.material as THREE.MeshBasicMaterial).color.setHex(colorHex);
+        (sa.mesh.material as THREE.MeshBasicMaterial).opacity = 0.95;
+        return;
+      }
+    }
+  }
+
+  private updateSlashArcs(dt: number) {
+    for (let i = 0; i < this.slashArcs.length; i++) {
+      const sa = this.slashArcs[i];
+      if (!sa.active) continue;
+      sa.life += dt;
+      if (sa.life >= sa.maxLife) {
+        sa.active = false;
+        sa.mesh.visible = false;
+        continue;
+      }
+      const p = sa.life / sa.maxLife;
+      sa.mesh.scale.setScalar(0.6 + p * 1.35);
+      sa.mesh.rotation.z += dt * 7.5;
+      (sa.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - p) * 0.95;
+    }
+  }
+
   private updateCamera(dt: number) {
+    if (this.phase === 'intro') {
+      const introProgress = 1 - Math.min(1, Math.max(0, this.phaseTimer / 1.45));
+      const eased = 1 - Math.pow(1 - introProgress, 3);
+      this.targetFov = THREE.MathUtils.lerp(36, 42, eased);
+      if (Math.abs(this.camera.fov - this.targetFov) > 0.03) {
+        this.camera.fov = THREE.MathUtils.damp(this.camera.fov, this.targetFov, 7, dt);
+        this.camera.updateProjectionMatrix();
+      }
+      const sweepAngle = THREE.MathUtils.lerp(-0.55, 0, eased);
+      const radius = THREE.MathUtils.lerp(6.8, 7.65, eased);
+      _camTarget.set(
+        Math.sin(sweepAngle) * radius,
+        THREE.MathUtils.lerp(1.42, 1.98, eased),
+        Math.cos(sweepAngle) * radius,
+      );
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTarget.x, 7.5, dt);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTarget.y, 7.5, dt);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camTarget.z, 7.5, dt);
+      _lookTarget.set(0, 1.32, 0);
+      this.camera.lookAt(_lookTarget);
+      return;
+    }
+
     if (this.phase === 'matchEnd' && this.winnerSide !== 0) {
       this.targetFov = 38;
       if (Math.abs(this.camera.fov - this.targetFov) > 0.03) {
@@ -2045,17 +2220,19 @@ export class FightingGameEngine {
       this.p1.activeMove?.soundWeight === 'launcher' ||
       this.p2.activeMove?.soundWeight === 'launcher';
     this.targetFov =
-      42 + (anyHeavyActive ? 3.2 : 0) + this.camZoomBoost * 2.2;
+      42 + (anyHeavyActive ? 3.2 : 0) + this.camZoomBoost * 2.2 - (this.phase === 'ko' ? 4.5 : 0);
     if (Math.abs(this.camera.fov - this.targetFov) > 0.03) {
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, this.targetFov, 7, dt);
       this.camera.updateProjectionMatrix();
     }
 
+    const koOrbit = this.phase === 'ko' ? Math.sin(this.elapsed * 3.1) * 1.4 : 0;
     const dynamicDriftX =
       Math.sin(this.elapsed * 0.42) * 0.24 +
       (this.p1.z - this.p2.z) * 0.14 +
-      Math.sin(this.elapsed * 2.2) * this.cinematicSweep * 2.1;
-    const lowAngleOffset = this.cinematicSweep * -0.45;
+      Math.sin(this.elapsed * 2.2) * this.cinematicSweep * 2.1 +
+      koOrbit;
+    const lowAngleOffset = this.cinematicSweep * -0.45 - (this.phase === 'ko' ? 0.3 : 0);
     _camTarget.set(midX + dynamicDriftX, midY + 0.5 + lowAngleOffset, midZ + desiredDist);
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTarget.x, 8.5, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTarget.y, 8.5, dt);
@@ -2116,6 +2293,7 @@ export class FightingGameEngine {
       fps: this.currentFps,
       qualityTier: this.resolvedQuality,
       matchGoldCollected: this.matchGoldCollected,
+      matchGemsCollected: this.matchGemsCollected,
       matchPointsCollected: this.matchPointsCollected,
       matchXpCollected: this.matchXpCollected,
       matchItemsCollected: this.matchItemsCollected,
@@ -2143,8 +2321,10 @@ export class FightingGameEngine {
     this.collectibles.dispose();
     this.sparkGeo.dispose();
     this.shockwaveGeo.dispose();
+    this.slashArcGeo.dispose();
     this.sparks.forEach((s) => (s.mesh.material as THREE.Material).dispose());
     this.shockwaves.forEach((sw) => (sw.mesh.material as THREE.Material).dispose());
+    this.slashArcs.forEach((sa) => (sa.mesh.material as THREE.Material).dispose());
     this.composer?.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {

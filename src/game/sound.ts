@@ -98,6 +98,7 @@ class ArcadeSoundEngine {
 
   private activeTrack: MusicTrack = 'none';
   private activeStageId: StageId = 'temple';
+  private combatIntense = false;
   private musicTimerId: number | null = null;
   private musicStep = 0;
 
@@ -204,10 +205,17 @@ class ArcadeSoundEngine {
     }
   }
 
+  public setCombatIntensity(intense: boolean) {
+    this.combatIntense = intense;
+  }
+
   public setMusicTrack(track: MusicTrack, stageId?: StageId) {
     const stageChanged = stageId !== undefined && stageId !== this.activeStageId;
     if (stageId) {
       this.activeStageId = stageId;
+    }
+    if (track !== 'combat') {
+      this.combatIntense = false;
     }
     if (this.activeTrack === track && !stageChanged) return;
     this.activeTrack = track;
@@ -369,12 +377,44 @@ class ArcadeSoundEngine {
       const lGain = this.ctx.createGain();
       lead.type = prof.leadWave;
       lead.frequency.setValueAtTime(leadFreq, now);
-      lGain.gain.setValueAtTime(prof.leadWave === 'triangle' ? 0.075 : 0.05, now);
+      lGain.gain.setValueAtTime(prof.leadWave === 'triangle' ? 0.08 : 0.055, now);
       lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
       lead.connect(lGain);
       lGain.connect(this.musicGain);
       lead.start(now);
       lead.stop(now + 0.11);
+    }
+
+    // Dynamic climax intensity layer when Rage is ready or fighter HP is critical
+    if (this.combatIntense) {
+      if (s % 2 === 0) {
+        const shimmerFreq = (leadFreq > 0 ? leadFreq : root * 4) * (s % 4 === 0 ? 1.5 : 2.0);
+        const shim = this.ctx.createOscillator();
+        const sGain = this.ctx.createGain();
+        shim.type = 'triangle';
+        shim.frequency.setValueAtTime(Math.min(1400, shimmerFreq), now);
+        sGain.gain.setValueAtTime(0.045, now);
+        sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        shim.connect(sGain);
+        sGain.connect(this.musicGain);
+        shim.start(now);
+        shim.stop(now + 0.095);
+      }
+      if (s % 2 === 1) {
+        const hat = this.ctx.createBufferSource();
+        hat.buffer = this.noiseBuffer;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(8200, now);
+        const hGain = this.ctx.createGain();
+        hGain.gain.setValueAtTime(0.045, now);
+        hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        hat.connect(hp);
+        hp.connect(hGain);
+        hGain.connect(this.musicGain);
+        hat.start(now);
+        hat.stop(now + 0.04);
+      }
     }
   }
 
@@ -522,6 +562,19 @@ class ArcadeSoundEngine {
       zing.start(now);
       zing.stop(now + 0.26);
     }
+
+    // Crisp transient snap for tactile martial arts impact
+    const snap = ctx.createOscillator();
+    const snapGain = ctx.createGain();
+    snap.type = 'triangle';
+    snap.frequency.setValueAtTime(weight === 'light' ? 920 : 1240, now);
+    snap.frequency.exponentialRampToValueAtTime(220, now + 0.032);
+    snapGain.gain.setValueAtTime(weight === 'light' ? 0.12 : 0.18, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+    snap.connect(snapGain);
+    snapGain.connect(this.sfxGain);
+    snap.start(now);
+    snap.stop(now + 0.04);
   }
 
   public playThrowSlam() {
@@ -561,26 +614,31 @@ class ArcadeSoundEngine {
     const ctx = this.ensureContext();
     if (!ctx || !this.noiseBuffer || !this.sfxGain || this.muted) return;
     const now = ctx.currentTime;
-    const dur = intensity === 'roar' ? 0.48 : 0.36;
+    const dur = intensity === 'roar' ? 0.56 : 0.38;
 
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
+    [intensity === 'roar' ? 760 : 950, intensity === 'roar' ? 1480 : 1620].forEach((centerFreq, idx) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer!;
 
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(intensity === 'roar' ? 920 : 1100, now);
-    bp.Q.value = 1.1;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(centerFreq, now);
+      bp.Q.value = idx === 0 ? 1.0 : 1.6;
 
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(intensity === 'roar' ? 0.22 : 0.13, now + 0.14);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(
+        (intensity === 'roar' ? 0.2 : 0.12) * (idx === 0 ? 1 : 0.65),
+        now + 0.14,
+      );
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    src.connect(bp);
-    bp.connect(gain);
-    gain.connect(this.sfxGain);
-    src.start(now);
-    src.stop(now + dur + 0.02);
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.sfxGain!);
+      src.start(now);
+      src.stop(now + dur + 0.02);
+    });
   }
 
   public playPickup() {

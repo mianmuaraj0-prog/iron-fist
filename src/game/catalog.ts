@@ -890,3 +890,77 @@ export const SPECIAL_EVENT_TIERS: SpecialEventTier[] = [
     rewardPoints: 750,
   },
 ];
+
+export interface CurrencyOffer {
+  id: string;
+  title: string;
+  description: string;
+  badge: string;
+  costCurrency: 'gold' | 'points' | 'gems';
+  costAmount: number;
+  grantGold?: number;
+  grantGems?: number;
+  grantPoints?: number;
+  grantTickets?: number;
+  grantRageCharges?: number;
+  grantDoubleMatches?: number;
+}
+
+export const CURRENCY_EXCHANGE_OFFERS: CurrencyOffer[] = [
+  {
+    id: 'offer_pts_to_gold',
+    title: 'Points to Gold Exchange',
+    description: 'Convert match Rank Points directly into spendable Arena Gold.',
+    badge: 'EXCHANGE',
+    costCurrency: 'points',
+    costAmount: 250,
+    grantGold: 220,
+  },
+  {
+    id: 'offer_gold_to_gems',
+    title: 'Gold to Gem Vault',
+    description: 'Trade Arena Gold for rare Premium Gems used for elite gear.',
+    badge: 'EXCHANGE',
+    costCurrency: 'gold',
+    costAmount: 300,
+    grantGems: 8,
+  },
+  {
+    id: 'offer_gems_to_gold',
+    title: 'Gem Treasure Crate',
+    description: 'Unlock a heavy Arena Gold infusion for fighters and upgrades.',
+    badge: 'VALUE',
+    costCurrency: 'gems',
+    costAmount: 6,
+    grantGold: 340,
+    grantPoints: 120,
+  },
+  {
+    id: 'offer_spin_tickets',
+    title: 'Lucky Wheel Ticket Pack',
+    description: 'Add 2 Lucky Spin Tickets for rare jackpots, gems, and XP.',
+    badge: 'WHEEL',
+    costCurrency: 'gold',
+    costAmount: 140,
+    grantTickets: 2,
+  },
+  {
+    id: 'offer_rage_pack',
+    title: 'Rage Ignition Pack',
+    description: 'Start 3 upcoming matches with an instant 100% Full Rage Meter.',
+    badge: 'COMBAT',
+    costCurrency: 'gold',
+    costAmount: 110,
+    grantRageCharges: 3,
+  },
+  {
+    id: 'offer_double_payout',
+    title: '2x Payout Booster (3 Matches)',
+    description: 'Doubles Gold and Rank Points earned across your next 3 bouts.',
+    badge: 'BOOST',
+    costCurrency: 'gems',
+    costAmount: 5,
+    grantDoubleMatches: 3,
+  },
+];
+

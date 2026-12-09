@@ -2,17 +2,22 @@ import React, { useState } from 'react';
 import {
   Check,
   Coins,
+  Flame,
   Gem,
   Lock,
   MapPin,
+  Repeat,
   ShoppingBag,
   Sparkles,
   Star,
+  Ticket,
   Trophy,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   COSMETIC_ITEMS,
+  CURRENCY_EXCHANGE_OFFERS,
   CosmeticSlot,
   FIGHTER_UNLOCK_INFO,
   STAGE_UNLOCK_INFO,
@@ -21,6 +26,7 @@ import { FIGHTERS, STAGES, StageId, TOURNAMENTS } from '../game/fighters';
 import {
   PlayerProgress,
   getEquippedCosmetics,
+  xpForNextLevel,
 } from '../game/storage';
 
 interface StoreModalProps {
@@ -31,14 +37,16 @@ interface StoreModalProps {
   onBuyCosmetic: (itemId: string, currency: 'gold' | 'points' | 'gems') => void;
   onBuyStage: (stageId: StageId, currency: 'gold' | 'gems') => void;
   onBuyTournament: (tournamentId: string, currency: 'gold' | 'gems') => void;
+  onBuyCurrencyOffer: (offerId: string) => void;
   onEquipCosmetic: (fighterId: string, slot: CosmeticSlot, itemId: string) => void;
   onWatchRewardedAd: () => void;
   onClose: () => void;
 }
 
-type StoreTab = 'fighters' | 'stages' | 'tournaments' | CosmeticSlot;
+type StoreTab = 'currency' | 'fighters' | 'stages' | 'tournaments' | CosmeticSlot;
 
 const TABS: Array<{ id: StoreTab; label: string }> = [
+  { id: 'currency', label: 'Currency & Boosts' },
   { id: 'fighters', label: 'Fighters' },
   { id: 'stages', label: 'World Arenas' },
   { id: 'tournaments', label: 'Tournaments' },
@@ -59,6 +67,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   onBuyCosmetic,
   onBuyStage,
   onBuyTournament,
+  onBuyCurrencyOffer,
   onEquipCosmetic,
   onWatchRewardedAd,
   onClose,
@@ -67,8 +76,11 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const activeFighter = FIGHTERS.find((f) => f.id === activeFighterId) || FIGHTERS[0];
   const equipped = getEquippedCosmetics(progress, activeFighter.id);
 
-  const isCosmeticTab = tab !== 'fighters' && tab !== 'stages' && tab !== 'tournaments';
+  const isCosmeticTab =
+    tab !== 'currency' && tab !== 'fighters' && tab !== 'stages' && tab !== 'tournaments';
   const slotItems = isCosmeticTab ? COSMETIC_ITEMS.filter((item) => item.slot === tab) : [];
+  const nextLvl = progress.level + 1;
+  const xpNeeded = xpForNextLevel(progress.level);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/80">
@@ -156,6 +168,117 @@ export const StoreModal: React.FC<StoreModalProps> = ({
 
         {/* Store Grid */}
         <div className="flex-1 overflow-y-auto pr-1">
+          {tab === 'currency' && (
+            <div className="space-y-4">
+              {/* Active Boosts & Next Level Reward Banner */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-lg border border-white/12 bg-[#121624] p-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+                      Combat Consumables Inventory
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs font-mono-num">
+                      <span className="inline-flex items-center gap-1 text-emerald-300 font-bold">
+                        <Ticket className="w-3.5 h-3.5" /> {progress.spinTickets} Spin Tickets
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-rose-300 font-bold">
+                        <Flame className="w-3.5 h-3.5" /> {progress.rageBoostCharges} Rage Starts
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-amber-300 font-bold">
+                        <Zap className="w-3.5 h-3.5" /> {progress.doubleRewardMatches}x 2x Payouts
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-amber-400/35 bg-[#121624] p-3.5 flex flex-col justify-between">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-display font-bold text-amber-300">
+                      NEXT LEVEL REWARD (LV {nextLvl})
+                    </span>
+                    <span className="font-mono-num text-stone-300">
+                      {progress.xp}/{xpNeeded} XP
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden my-2">
+                    <div
+                      className="h-full bg-gradient-to-r from-amber-500 to-rose-500"
+                      style={{ width: `${Math.min(100, Math.round((progress.xp / xpNeeded) * 100))}%` }}
+                    />
+                  </div>
+                  <div className="text-[11px] text-stone-300 font-mono-num">
+                    Grants +{90 + nextLvl * 15} Gold · +2 Gems · +120 Pts · +1 Rage Charge
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {CURRENCY_EXCHANGE_OFFERS.map((offer) => {
+                  const canAfford =
+                    offer.costCurrency === 'gold'
+                      ? progress.coins >= offer.costAmount
+                      : offer.costCurrency === 'points'
+                        ? progress.points >= offer.costAmount
+                        : progress.gems >= offer.costAmount;
+
+                  const rewards: string[] = [];
+                  if (offer.grantGold) rewards.push(`+${offer.grantGold} Gold`);
+                  if (offer.grantGems) rewards.push(`+${offer.grantGems} Gems`);
+                  if (offer.grantPoints) rewards.push(`+${offer.grantPoints} Pts`);
+                  if (offer.grantTickets) rewards.push(`+${offer.grantTickets} Spin Tickets`);
+                  if (offer.grantRageCharges) rewards.push(`+${offer.grantRageCharges} Rage Charges`);
+                  if (offer.grantDoubleMatches) rewards.push(`${offer.grantDoubleMatches}x Double Payout`);
+
+                  const btnClass =
+                    offer.costCurrency === 'gold'
+                      ? 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                      : offer.costCurrency === 'points'
+                        ? 'bg-sky-500 hover:bg-sky-400 text-stone-950'
+                        : 'bg-cyan-400 hover:bg-cyan-300 text-stone-950';
+
+                  const costLabel =
+                    offer.costCurrency === 'gold'
+                      ? `${offer.costAmount} Gold`
+                      : offer.costCurrency === 'points'
+                        ? `${offer.costAmount} Points`
+                        : `${offer.costAmount} Gems`;
+
+                  return (
+                    <div
+                      key={offer.id}
+                      className="rounded-lg border border-white/12 bg-[#121624] p-4 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-display font-bold text-amber-300">
+                            <Repeat className="w-3.5 h-3.5 text-amber-400" />
+                            {offer.badge}
+                          </span>
+                          <span className="text-[11px] font-mono-num font-bold text-emerald-300">
+                            {rewards.join(' · ')}
+                          </span>
+                        </div>
+                        <h3 className="font-display font-bold text-base text-white">
+                          {offer.title}
+                        </h3>
+                        <p className="text-xs text-stone-400 mt-1 mb-4">{offer.description}</p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!canAfford}
+                        onClick={() => onBuyCurrencyOffer(offer.id)}
+                        className={`w-full min-h-[40px] rounded-md font-bold text-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${btnClass}`}
+                      >
+                        Exchange for {costLabel}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {tab === 'fighters' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {FIGHTERS.map((fighter) => {

@@ -77,9 +77,6 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
    * See https://goo.gl/S9QRab
    */
   workbox.precacheAndRoute([{
-    "url": "registerSW.js",
-    "revision": "1872c500de691dce40960bb85481de07"
-  }, {
     "url": "pwa-maskable-512x512.png",
     "revision": "247b88fd68ee7c1cdea5bbee202e8a62"
   }, {
@@ -93,7 +90,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
     "url": "index.html",
-    "revision": "440cd15480f7be69b67fdf5cf0243cf6"
+    "revision": "b3daa01602348421fa3f112fbcfc7f41"
   }, {
     "url": "icon.svg",
     "revision": "03be4848c6b195de83538931eb309fe5"
@@ -143,10 +140,13 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "src/assets/images/iron_fist_icon_1796325025957.jpg",
     "revision": "0d685d544b1c51fd02cedb4168ca2840"
   }, {
-    "url": "assets/web-sCl68HCP.js",
+    "url": "assets/workbox-window.prod.es5-Bd17z0YL.js",
     "revision": null
   }, {
-    "url": "assets/web-C0QbqiJX.js",
+    "url": "assets/web-p0VMGqaA.js",
+    "revision": null
+  }, {
+    "url": "assets/web-DNcJAWlS.js",
     "revision": null
   }, {
     "url": "assets/vendor-three-CiAb0S-c.js",
@@ -164,25 +164,25 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/rolldown-runtime-Dl_DZoUm.js",
     "revision": null
   }, {
-    "url": "assets/index-CagJRwpe.js",
+    "url": "assets/index-Cg9-vO-z.js",
     "revision": null
   }, {
     "url": "assets/index-BsyHTTwg.css",
     "revision": null
   }, {
-    "url": "assets/engine-CE7DvtUb.js",
+    "url": "assets/engine-Bc9HDHkB.js",
     "revision": null
   }, {
-    "url": "assets/UpgradeDojoModal-D177JGhn.js",
+    "url": "assets/UpgradeDojoModal-DSHtLCtC.js",
     "revision": null
   }, {
-    "url": "assets/StoreModal-DRhlM-Op.js",
+    "url": "assets/StoreModal-CxsXl0s7.js",
     "revision": null
   }, {
-    "url": "assets/SettingsModal-CBJ4DzcO.js",
+    "url": "assets/SettingsModal-D40lX4Ob.js",
     "revision": null
   }, {
-    "url": "assets/RewardsAchievementsModal-DJzgBtrV.js",
+    "url": "assets/RewardsAchievementsModal-D-rPYa_w.js",
     "revision": null
   }, {
     "url": "assets/RewardedAdModal-OoluVWx2.js",
@@ -191,29 +191,20 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "url": "assets/PrivacyPolicyModal-CUqnbaQP.js",
     "revision": null
   }, {
-    "url": "assets/LuckyWheelModal-tYi0FMVh.js",
+    "url": "assets/LuckyWheelModal-DaOwZQID.js",
     "revision": null
   }, {
-    "url": "assets/LeaderboardModal-Bdbs7E85.js",
+    "url": "assets/LeaderboardModal-B5YbhKWl.js",
     "revision": null
   }, {
     "url": "assets/FighterHUD-CW-9ZMLl.js",
     "revision": null
   }, {
-    "url": "assets/CommandListModal-G8HaY2UA.js",
+    "url": "assets/CommandListModal-B8iodRp4.js",
     "revision": null
   }, {
-    "url": "assets/CharacterSelect-DH3i6gmO.js",
+    "url": "assets/CharacterSelect-DVpYd1rX.js",
     "revision": null
-  }, {
-    "url": "apple-touch-icon.png",
-    "revision": "43da4f8fca31a0014248b1ea7ab18d11"
-  }, {
-    "url": "icon.svg",
-    "revision": "03be4848c6b195de83538931eb309fe5"
-  }, {
-    "url": "privacy-policy.html",
-    "revision": "128d714c2f577bccfc070b1b3c3d973d"
   }, {
     "url": "pwa-192x192.png",
     "revision": "9b9c4c2cf60c9b68a0a6d74d676b13e0"

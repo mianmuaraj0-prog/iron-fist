@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { StageConfig } from './fighters';
 import { createArenaTextures } from './textures';
 
 export interface ArenaHandle {
   group: THREE.Group;
   update: (dt: number, elapsed: number) => void;
+  setReflectionsEnabled: (enabled: boolean) => void;
   dispose: () => void;
 }
 
@@ -118,18 +120,38 @@ export function buildArena(
 
   const reflectiveFloor =
     stage.id === 'neoncity' || stage.id === 'dojo' || stage.id === 'arena' || stage.id === 'rooftop';
+  const reflectiveOpacity = stage.id === 'neoncity' ? 0.76 : 0.85;
+
+  let floorReflector: Reflector | null = null;
+  if (reflectiveFloor && !isSoftwareGl) {
+    const refGeo = trackGeo(new THREE.CircleGeometry(9.4, 36));
+    floorReflector = new Reflector(refGeo, {
+      clipBias: 0.003,
+      textureWidth: 512,
+      textureHeight: 512,
+      color: stage.id === 'neoncity' ? 0x3b4266 : 0x3a3f4b,
+    });
+    floorReflector.rotation.x = -Math.PI / 2;
+    floorReflector.position.y = -0.003;
+    floorReflector.visible = false;
+    group.add(floorReflector);
+  }
+
+  const combatSurfaceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: arenaTex.albedoMap,
+      normalMap: arenaTex.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: stage.id === 'neoncity' ? 0.16 : reflectiveFloor ? 0.28 : 0.62,
+      metalness: stage.id === 'rooftop' || stage.id === 'industrial' ? 0.46 : stage.id === 'neoncity' ? 0.35 : 0.14,
+      transparent: reflectiveFloor && !isSoftwareGl,
+      opacity: 1.0,
+    }),
+  );
 
   const combatSurface = new THREE.Mesh(
     trackGeo(new THREE.CircleGeometry(9.45, 36)),
-    trackMat(
-      new THREE.MeshStandardMaterial({
-        map: arenaTex.albedoMap,
-        normalMap: arenaTex.normalMap,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughness: stage.id === 'neoncity' ? 0.16 : reflectiveFloor ? 0.28 : 0.62,
-        metalness: stage.id === 'rooftop' || stage.id === 'industrial' ? 0.46 : stage.id === 'neoncity' ? 0.35 : 0.14,
-      }),
-    ),
+    combatSurfaceMat,
   );
   combatSurface.rotation.x = -Math.PI / 2;
   combatSurface.position.y = 0.004;
@@ -674,10 +696,21 @@ export function buildArena(
     });
   };
 
+  const setReflectionsEnabled = (enabled: boolean) => {
+    const active = enabled && !isSoftwareGl && floorReflector !== null;
+    if (floorReflector) {
+      floorReflector.visible = active;
+    }
+    combatSurfaceMat.opacity = active ? reflectiveOpacity : 1.0;
+    combatSurfaceMat.needsUpdate = true;
+  };
+
   return {
     group,
     update,
+    setReflectionsEnabled,
     dispose: () => {
+      floorReflector?.dispose();
       arenaTex.dispose();
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());

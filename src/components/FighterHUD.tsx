@@ -17,10 +17,17 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { BattleHudSnapshot } from '../game/engine';
+import {
+  PlayerProgress,
+  computeTournamentRank,
+  fighterMasteryLevel,
+  xpForNextLevel,
+} from '../game/storage';
 import { MobileTouchControls, TouchMoveState } from './MobileTouchControls';
 
 interface FighterHUDProps {
   hud: BattleHudSnapshot;
+  progress: PlayerProgress;
   muted: boolean;
   showPad: boolean;
   showTouchControls: boolean;
@@ -30,6 +37,11 @@ interface FighterHUDProps {
   earnedPointsThisMatch: number;
   earnedXpThisMatch: number;
   levelsGainedThisMatch: number;
+  levelUpGoldThisMatch: number;
+  baseCoinsThisMatch: number;
+  comboBonusCoinsThisMatch: number;
+  stageCoinsThisMatch: number;
+  stageGemsThisMatch: number;
   tournamentStep: number;
   tournamentTotalSteps: number;
   doubleRewardClaimed: boolean;
@@ -92,6 +104,7 @@ const FighterCrest: React.FC<{ color: string; label: string }> = ({ color, label
 
 export const FighterHUD: React.FC<FighterHUDProps> = ({
   hud,
+  progress,
   muted,
   showPad,
   showTouchControls,
@@ -101,6 +114,11 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
   earnedPointsThisMatch,
   earnedXpThisMatch,
   levelsGainedThisMatch,
+  levelUpGoldThisMatch,
+  baseCoinsThisMatch,
+  comboBonusCoinsThisMatch,
+  stageCoinsThisMatch,
+  stageGemsThisMatch,
   tournamentStep,
   tournamentTotalSteps,
   doubleRewardClaimed,
@@ -128,6 +146,29 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
     hud.playMode === 'tournament' &&
     hud.winnerSide === 1 &&
     tournamentStep < tournamentTotalSteps - 1;
+
+  const rankTitle = computeTournamentRank(progress.totalWins, progress.level);
+  const xpNeeded = xpForNextLevel(progress.level);
+  const xpPct = Math.min(100, Math.round((progress.xp / xpNeeded) * 100));
+  const fighterMastery = fighterMasteryLevel(progress.fighterXp[hud.p1.id] || 0);
+  const masteryPct = Math.min(100, Math.round((fighterMastery.current / fighterMastery.needed) * 100));
+
+  const performanceScore =
+    (hud.winnerSide === 1 ? 55 : 15) +
+    (hud.p2.roundsWon === 0 && hud.winnerSide === 1 ? 15 : 0) +
+    Math.min(20, hud.p1.maxCombo * 3) +
+    hud.matchFinishersLanded * 10 +
+    hud.matchItemsCollected * 4;
+  const matchGrade =
+    hud.winnerSide !== 1
+      ? 'B'
+      : performanceScore >= 95
+        ? 'S+'
+        : performanceScore >= 80
+          ? 'S'
+          : performanceScore >= 65
+            ? 'A'
+            : 'B';
 
   return (
     <div className="absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-5 pointer-events-none">
@@ -386,59 +427,155 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
         </div>
       )}
 
-      {/* AAA Victory & Progression Screen */}
+      {/* AAA Broadcast Victory & Progression Screen */}
       {hud.isMatchOver && (
-        <div className="pointer-events-auto self-center w-full max-w-lg bg-[#0b0d16]/96 border border-amber-400/45 rounded-xl p-5 sm:p-6 shadow-2xl animate-modal-enter max-h-[82vh] overflow-y-auto">
-          <div className="flex items-center justify-center gap-2 text-xs font-semibold tracking-[0.22em] text-amber-400 mb-1">
-            <Trophy className="w-4 h-4" />
-            <span>
-              {hud.playMode === 'tournament' &&
-              hud.winnerSide === 1 &&
-              tournamentStep === tournamentTotalSteps - 1
-                ? 'IRON FIST GRAND CHAMPION!'
-                : 'TOURNAMENT VICTORY'}
-            </span>
-          </div>
-          <h2 className="font-display font-bold italic text-2xl sm:text-4xl text-center text-white mb-0.5">
-            {hud.bannerText}
-          </h2>
-          <p className="text-xs text-center text-stone-400 mb-4">
-            {winner ? `${winner.title} · ${winner.styleLabel}` : hud.bannerSubtext}
-          </p>
+        <div className="pointer-events-auto self-center w-full max-w-xl bg-[#0b0d16]/96 border border-amber-400/50 rounded-xl p-4 sm:p-6 shadow-2xl animate-modal-enter max-h-[84vh] overflow-y-auto">
+          <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-white/10">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-amber-400">
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">
+                  {hud.playMode === 'tournament' &&
+                  hud.winnerSide === 1 &&
+                  tournamentStep === tournamentTotalSteps - 1
+                    ? 'IRON FIST GRAND CHAMPION!'
+                    : hud.playMode === 'tournament'
+                      ? 'TOURNAMENT CIRCUIT BOUT'
+                      : 'MATCH RESULT'}
+                </span>
+              </div>
+              <h2 className="font-display font-bold italic text-2xl sm:text-3xl text-white leading-tight truncate">
+                {hud.bannerText}
+              </h2>
+              <p className="text-xs text-stone-400 truncate">
+                {winner ? `${winner.title} · ${winner.styleLabel}` : hud.bannerSubtext}
+              </p>
+            </div>
 
-          {(earnedCoinsThisMatch > 0 || earnedPointsThisMatch > 0 || earnedGemsThisMatch > 0) && (
-            <div className="mb-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-              <div className="py-2 px-2 rounded-lg bg-amber-500/12 border border-amber-400/35 text-xs">
-                <div className="text-[10px] text-stone-400">GOLD</div>
-                <div className="font-mono-num font-bold text-amber-300 flex items-center justify-center gap-1">
-                  <Coins className="w-3.5 h-3.5" />+{earnedCoinsThisMatch}
-                </div>
+            <div className="shrink-0 w-14 h-14 rounded-xl bg-gradient-to-br from-amber-400 to-red-600 p-[1.5px] shadow-lg">
+              <div className="w-full h-full rounded-[10px] bg-[#0b0d16] flex flex-col items-center justify-center">
+                <span className="text-[9px] font-bold tracking-widest text-stone-400">GRADE</span>
+                <span className="font-display font-bold italic text-2xl leading-none text-amber-300">
+                  {matchGrade}
+                </span>
               </div>
-              <div className="py-2 px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/35 text-xs">
-                <div className="text-[10px] text-stone-400">GEMS</div>
-                <div className="font-mono-num font-bold text-cyan-300">
-                  +{earnedGemsThisMatch}
-                </div>
+            </div>
+          </div>
+
+          {/* Tournament Bracket Progress */}
+          {hud.playMode === 'tournament' && (
+            <div className="mb-3 p-2.5 rounded-lg bg-[#121522] border border-white/10">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-stone-400 mb-1.5">
+                <span>TOURNAMENT LADDER</span>
+                <span className="font-mono-num text-amber-300">
+                  STAGE {tournamentStep + 1} / {tournamentTotalSteps}
+                </span>
               </div>
-              <div className="py-2 px-2 rounded-lg bg-sky-500/12 border border-sky-400/35 text-xs">
-                <div className="text-[10px] text-stone-400">POINTS</div>
-                <div className="font-mono-num font-bold text-sky-300">
-                  +{earnedPointsThisMatch}
-                </div>
-              </div>
-              <div className="py-2 px-2 rounded-lg bg-rose-500/12 border border-rose-400/35 text-xs">
-                <div className="text-[10px] text-stone-400">XP GAINED</div>
-                <div className="font-mono-num font-bold text-rose-300">
-                  +{earnedXpThisMatch}
-                </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {Array.from({ length: tournamentTotalSteps }).map((_, idx) => {
+                  const cleared =
+                    idx < tournamentStep || (idx === tournamentStep && hud.winnerSide === 1);
+                  const current = idx === tournamentStep;
+                  return (
+                    <div
+                      key={idx}
+                      className={`h-2 rounded-full ${
+                        cleared
+                          ? 'bg-emerald-400'
+                          : current
+                            ? 'bg-amber-400'
+                            : 'bg-white/10'
+                      }`}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}
 
+          {(earnedCoinsThisMatch > 0 || earnedPointsThisMatch > 0 || earnedGemsThisMatch > 0) && (
+            <div className="mb-3 space-y-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                <div className="py-2 px-2 rounded-lg bg-amber-500/12 border border-amber-400/35 text-xs">
+                  <div className="text-[10px] text-stone-400">GOLD</div>
+                  <div className="font-mono-num font-bold text-amber-300 flex items-center justify-center gap-1">
+                    <Coins className="w-3.5 h-3.5" />+{earnedCoinsThisMatch}
+                  </div>
+                </div>
+                <div className="py-2 px-2 rounded-lg bg-cyan-500/12 border border-cyan-400/35 text-xs">
+                  <div className="text-[10px] text-stone-400">GEMS</div>
+                  <div className="font-mono-num font-bold text-cyan-300">
+                    +{earnedGemsThisMatch}
+                  </div>
+                </div>
+                <div className="py-2 px-2 rounded-lg bg-sky-500/12 border border-sky-400/35 text-xs">
+                  <div className="text-[10px] text-stone-400">POINTS</div>
+                  <div className="font-mono-num font-bold text-sky-300">
+                    +{earnedPointsThisMatch}
+                  </div>
+                </div>
+                <div className="py-2 px-2 rounded-lg bg-rose-500/12 border border-rose-400/35 text-xs">
+                  <div className="text-[10px] text-stone-400">XP GAINED</div>
+                  <div className="font-mono-num font-bold text-rose-300">
+                    +{earnedXpThisMatch}
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-[#121522] border border-white/10 px-3 py-2 text-[11px] flex flex-wrap items-center justify-between gap-2 text-stone-300 font-mono-num">
+                <span>Match Base: +{baseCoinsThisMatch}G</span>
+                <span>Combo Bonus: +{comboBonusCoinsThisMatch}G</span>
+                <span>
+                  Stage Pickups: +{stageCoinsThisMatch}G
+                  {stageGemsThisMatch > 0 ? ` / +${stageGemsThisMatch} Gem` : ''}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Player Rank, XP & Fighter Mastery Progress */}
+          <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="rounded-lg bg-[#121522] border border-white/10 p-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-display font-bold text-amber-300">
+                  LV {progress.level} · {rankTitle}
+                </span>
+                <span className="font-mono-num text-[11px] text-stone-400">
+                  {progress.xp}/{xpNeeded}
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-500 to-rose-500"
+                  style={{ width: `${xpPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-[#121522] border border-white/10 p-2.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-display font-bold text-sky-300 truncate">
+                  {hud.p1.name.split(' ')[0]} Mastery LV {fighterMastery.level}
+                </span>
+                <span className="font-mono-num text-[11px] text-stone-400">
+                  {fighterMastery.current}/{fighterMastery.needed}
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                <div
+                  className="h-full bg-gradient-to-r from-sky-400 to-cyan-300"
+                  style={{ width: `${masteryPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
           {levelsGainedThisMatch > 0 && (
             <div className="mb-3 py-2 px-3 rounded-lg bg-gradient-to-r from-amber-500/25 to-rose-500/25 border border-amber-400 text-center text-xs font-display font-bold text-amber-200 flex items-center justify-center gap-2">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>LEVEL UP! (+{levelsGainedThisMatch} Level &amp; Bonus Gold Awarded)</span>
+              <span>
+                LEVEL UP! (+{levelsGainedThisMatch} LV · +{levelUpGoldThisMatch} Bonus Gold Awarded)
+              </span>
             </div>
           )}
 
