@@ -46,6 +46,10 @@
           "type": "integer",
           "description": "Composite fighter combat power rating."
         },
+        "rankedMmr": {
+          "type": "integer",
+          "description": "Fair-to-play Ranked MMR rating."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -72,7 +76,7 @@
     },
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Private authenticated player profile and cloud progress summary (owner-only read/write).",
+      "description": "Private authenticated player profile and full cross-platform cloud save (owner-only read/write).",
       "type": "object",
       "properties": {
         "uid": {
@@ -87,42 +91,39 @@
           "minLength": 1,
           "maxLength": 40
         },
+        "playerId": {
+          "type": "string",
+          "description": "Shareable IF-XXXXXX player identifier.",
+          "minLength": 6,
+          "maxLength": 14
+        },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "Verified account email (strictly isolated to owner).",
+          "description": "Account email (strictly isolated to owner).",
           "maxLength": 128
         },
-        "coins": {
-          "type": "integer",
-          "description": "Standard arena coin balance."
-        },
-        "gems": {
-          "type": "integer",
-          "description": "Premium gem balance."
-        },
-        "points": {
-          "type": "integer",
-          "description": "Career ranking points."
-        },
-        "level": {
-          "type": "integer",
-          "description": "Account progression level."
-        },
-        "totalWins": {
-          "type": "integer",
-          "description": "Total career wins."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server last update timestamp."
-        }
+        "coins": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "points": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "totalWins": { "type": "integer" },
+        "totalMatches": { "type": "integer" },
+        "storyStageCleared": { "type": "integer" },
+        "bestSurvivalWave": { "type": "integer" },
+        "rankedMmr": { "type": "integer" },
+        "rankedWins": { "type": "integer" },
+        "rankedLosses": { "type": "integer" },
+        "skillPoints": { "type": "integer" },
+        "battlePassXp": { "type": "integer" },
+        "battlePassPremium": { "type": "boolean" },
+        "unlockedFighters": { "type": "array" },
+        "unlockedStages": { "type": "array" },
+        "ownedCosmetics": { "type": "array" },
+        "claimedAchievements": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "uid",
@@ -135,20 +136,188 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PublicPlayerProfile": {
+      "title": "PublicPlayerProfile",
+      "description": "Non-PII public lookup card enabling search by Player ID and clan badge display.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerId": { "type": "string", "minLength": 6, "maxLength": 14 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "rankTitle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "level": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "rankedMmr": { "type": "integer" },
+        "favoriteFighterId": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "clanId": { "type": "string", "maxLength": 64 },
+        "clanTag": { "type": "string", "maxLength": 6 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "playerId",
+        "displayName",
+        "rankTitle",
+        "level",
+        "wins",
+        "rankedMmr",
+        "favoriteFighterId",
+        "clanId",
+        "clanTag",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Bidirectional friend invitation and accepted friendship link.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "fromPlayerId": { "type": "string", "minLength": 6, "maxLength": 14 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "toUid": { "type": "string", "maxLength": 128 },
+        "toPlayerId": { "type": "string", "minLength": 6, "maxLength": 14 },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromPlayerId", "fromName", "toUid", "toPlayerId", "toName", "status", "createdAt", "updatedAt"]
+    },
+    "Clan": {
+      "title": "Clan",
+      "description": "Martial arts clan alliance.",
+      "type": "object",
+      "properties": {
+        "clanId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 3, "maxLength": 32 },
+        "tag": { "type": "string", "minLength": 2, "maxLength": 6 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 140 },
+        "memberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clanId", "name", "tag", "ownerUid", "ownerName", "description", "memberCount", "createdAt", "updatedAt"]
+    },
+    "ClanMember": {
+      "title": "ClanMember",
+      "description": "Membership record gating clan chat subcollection access.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "playerId": { "type": "string", "minLength": 6, "maxLength": 14 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "role": { "type": "string", "enum": ["leader", "member"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "playerId", "displayName", "role", "joinedAt"]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Real-time P2P WebRTC room supporting 1v1 and Team Battles.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "maxLength": 128 },
+        "roomCode": { "type": "string", "minLength": 6, "maxLength": 6 },
+        "hostUid": { "type": "string", "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "hostFighterId": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "guestUid": { "type": "string", "maxLength": 128 },
+        "guestName": { "type": "string", "maxLength": 40 },
+        "guestFighterId": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "stageId": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "matchFormat": { "type": "string", "enum": ["1v1", "teamBattle"] },
+        "teamSize": { "type": "integer" },
+        "hostTeamIds": { "type": "array" },
+        "guestTeamIds": { "type": "array" },
+        "isPrivate": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["open", "ready", "playing", "finished"] },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId", "roomCode", "hostUid", "hostName", "hostFighterId",
+        "guestUid", "guestName", "guestFighterId", "stageId", "matchFormat",
+        "teamSize", "hostTeamIds", "guestTeamIds", "isPrivate", "status", "winnerUid",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Scoped real-time chat message in globalChat, room messages, or clan messages.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "senderRank": { "type": "string", "maxLength": 32 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "createdAt"]
+    },
+    "WebRtcSignal": {
+      "title": "WebRtcSignal",
+      "description": "Peer-to-peer WebRTC SDP offer/answer or ICE candidate signal scoped to a room.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["offer", "answer", "ice"] },
+        "payload": { "type": "string", "minLength": 2, "maxLength": 8192 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "kind", "payload", "createdAt"]
     }
   },
   "firestore": {
     "/leaderboard/{userId}": {
-      "schema": {
-        "$ref": "#/entities/LeaderboardEntry"
-      },
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Global leaderboard rankings keyed by authenticated userId."
     },
     "/users/{userId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
-      "description": "Private player profile and currency/progress summary restricted strictly to the owning user."
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile and full cloud save state restricted strictly to the owning user."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicPlayerProfile" },
+      "description": "Non-PII public contender lookup directory indexed by Player ID."
+    },
+    "/friendRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend invitations and accepted friendships scoped to sender and recipient."
+    },
+    "/clans/{clanId}": {
+      "schema": { "$ref": "#/entities/Clan" },
+      "description": "Clan directory and metadata."
+    },
+    "/clans/{clanId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ClanMember" },
+      "description": "Clan roster subcollection governing clan chat permissions."
+    },
+    "/clans/{clanId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Clan-only real-time chat channel."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Multiplayer match rooms supporting 1v1 and Team Battles."
+    },
+    "/rooms/{roomId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "In-room chat scoped to the host and guest participants."
+    },
+    "/rooms/{roomId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/WebRtcSignal" },
+      "description": "WebRTC combat & voice-chat SDP/ICE signaling channel scoped to room participants."
+    },
+    "/globalChat/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Global multiplayer lobby chat stream."
     }
   }
 }

@@ -895,6 +895,132 @@ export const FIGHTERS: FighterProfile[] = [
   },
 ];
 
+interface RosterSeed {
+  id: string;
+  name: string;
+  title: string;
+  origin: string;
+  region: FighterRegion;
+  style: CharacterStyle;
+  styleLabel: string;
+  bio: string;
+  power: number;
+  speed: number;
+  technique: number;
+  primary: string;
+  secondary: string;
+  skin: string;
+  hair: string;
+  top: string;
+  pants: string;
+  trim: string;
+  gloves: string;
+  shoes: string;
+  signatureName: string;
+  finisherName: string;
+}
+
+const EXPANSION_ROSTER_SEEDS: RosterSeed[] = [
+  // East Asia (8)
+  { id: 'ryo_takeda', name: 'RYO TAKEDA', title: 'Shinkansen Fist', origin: 'Osaka, Japan', region: 'East Asia', style: 'karate', styleLabel: 'Kyokushin Karate', bio: 'Hard-nosed bare-knuckle karateka trained for relentless close-range body hooks.', power: 9, speed: 8, technique: 8, primary: '#dc2626', secondary: '#fbbf24', skin: '#e8bea0', hair: '#141418', top: '#f8fafc', pants: '#18181b', trim: '#dc2626', gloves: '#18181b', shoes: '#0f172a', signatureName: 'Shinkansen Knuckle', finisherName: 'Kansai Meteor Dragon' },
+  { id: 'jinwoo_park', name: 'JIN-WOO PARK', title: 'Iron Crescent', origin: 'Busan, South Korea', region: 'East Asia', style: 'taekwondo', styleLabel: 'WTF Taekwondo', bio: 'Rapid double-kick ace combining precision coastal footwork with spinning hook strikes.', power: 8, speed: 10, technique: 9, primary: '#0ea5e9', secondary: '#ffffff', skin: '#edd0b8', hair: '#1e293b', top: '#0f172a', pants: '#1e293b', trim: '#38bdf8', gloves: '#0369a1', shoes: '#e2e8f0', signatureName: 'Busan Crescent Storm', finisherName: 'Azure Halo 900' },
+  { id: 'meilin_zhao', name: 'MEI-LIN ZHAO', title: 'Jade Tempest', origin: 'Chengdu, China', region: 'East Asia', style: 'kunoichi', styleLabel: 'Wushu & Bajiquan', bio: 'Lightning-fast agile martial master striking from deceptive angles.', power: 7, speed: 10, technique: 10, primary: '#10b981', secondary: '#fde047', skin: '#efd1ba', hair: '#171717', top: '#065f46', pants: '#064e3b', trim: '#fde047', gloves: '#047857', shoes: '#111827', signatureName: 'Jade Fang Flurry', finisherName: 'Emerald Phoenix Burst' },
+  { id: 'wei_chen', name: 'WEI CHEN', title: 'Bronze Fortress', origin: 'Shanghai, China', region: 'East Asia', style: 'karate', styleLabel: 'Sanda Kickboxing', bio: 'Measured counter-striker whose iron elbows punish sloppy rushdowns.', power: 9, speed: 7, technique: 9, primary: '#b91c1c', secondary: '#f59e0b', skin: '#e2b693', hair: '#111827', top: '#7f1d1d', pants: '#18181b', trim: '#f59e0b', gloves: '#991b1b', shoes: '#18181b', signatureName: 'Sanda Iron Ram', finisherName: 'Dragon Gate Shatter' },
+  { id: 'sora_fujimoto', name: 'SORA FUJIMOTO', title: 'Nightblade', origin: 'Sapporo, Japan', region: 'East Asia', style: 'kunoichi', styleLabel: 'Shinobi Kempo', bio: 'Silent arctic shadow striker built around mist counters and lethal air kicks.', power: 7, speed: 10, technique: 9, primary: '#6366f1', secondary: '#38bdf8', skin: '#f1d6c2', hair: '#0f172a', top: '#1e1b4b', pants: '#0f172a', trim: '#38bdf8', gloves: '#312e81', shoes: '#020617', signatureName: 'Frost Kunai Spin', finisherName: 'Subzero Eclipse' },
+  { id: 'arthit_chai', name: 'ARTHIT CHAI', title: 'Muay Titan', origin: 'Chiang Mai, Thailand', region: 'East Asia', style: 'muaythai', styleLabel: 'Northern Muay Boran', bio: 'Unbreakable clinch brawler crushing guards with ancient Muay knee strikes.', power: 10, speed: 7, technique: 8, primary: '#ea580c', secondary: '#facc15', skin: '#b37952', hair: '#18181b', top: '#7c2d12', pants: '#1c1917', trim: '#fbbf24', gloves: '#9a3412', shoes: '#0f172a', signatureName: 'Lanna Thunder Knee', finisherName: 'Siam Earthquake Finisher' },
+  { id: 'linh_nguyen', name: 'LINH NGUYEN', title: 'Lotus Fang', origin: 'Hanoi, Vietnam', region: 'East Asia', style: 'taekwondo', styleLabel: 'Vovinam Martial Arts', bio: 'Acrobatic scissor-kick tactician capable of turning defense into instant air launchers.', power: 7, speed: 9, technique: 10, primary: '#e11d48', secondary: '#fbbf24', skin: '#e1b594', hair: '#111116', top: '#1e3a8a', pants: '#172554', trim: '#e11d48', gloves: '#be123c', shoes: '#111827', signatureName: 'Red River Scissor', finisherName: 'Golden Lotus Hurricane' },
+  { id: 'minho_kwon', name: 'MIN-HO KWON', title: 'Cyber Viper', origin: 'Incheon, South Korea', region: 'East Asia', style: 'aerialStriker', styleLabel: 'Neo-City Parkour Savate', bio: 'Rooftop freerunner delivering sky-high bicycle kicks in neon alleys.', power: 8, speed: 10, technique: 9, primary: '#22d3ee', secondary: '#e879f9', skin: '#ecc3a6', hair: '#38bdf8', top: '#0f172a', pants: '#1e1b4b', trim: '#22d3ee', gloves: '#0891b2', shoes: '#e879f9', signatureName: 'Neon Vault Kick', finisherName: 'Hyperion Sky Volley' },
+
+  // South Asia (8)
+  { id: 'kabir_singh', name: 'KABIR RATHORE', title: 'Jaipur Lion', origin: 'Jaipur, India', region: 'South Asia', style: 'cricketStriker', styleLabel: 'Rajput Gatka Striker', bio: 'Inspired by legendary opening batsmen — fearless hook strikes and unshakeable poise.', power: 10, speed: 8, technique: 9, primary: '#f97316', secondary: '#2563eb', skin: '#b87a51', hair: '#141418', top: '#1e40af', pants: '#0f172a', trim: '#f97316', gloves: '#ea580c', shoes: '#f8fafc', signatureName: 'Royal Pull Shot', finisherName: 'Saffron Sovereign Blitz' },
+  { id: 'vikram_menon', name: 'VIKRAM MENON', title: 'Malabar Thunder', origin: 'Kochi, India', region: 'South Asia', style: 'paceBowler', styleLabel: 'Southern Kalaripayattu', bio: 'Fast-twitch speedster weaving low sweeps into devastating uppercuts.', power: 8, speed: 10, technique: 9, primary: '#0284c7', secondary: '#facc15', skin: '#9d623e', hair: '#141414', top: '#0369a1', pants: '#0f172a', trim: '#facc15', gloves: '#0c4a6e', shoes: '#e2e8f0', signatureName: 'Monsoon York Spike', finisherName: 'Arabian Sea Tempest' },
+  { id: 'hamza_malik', name: 'HAMZA MALIK', title: 'Karachi Storm', origin: 'Karachi, Pakistan', region: 'South Asia', style: 'paceBowler', styleLabel: 'Sindh Velocity Arts', bio: 'Inspired by fierce all-rounders — blinding jab chains and furious left-arm hooks.', power: 9, speed: 9, technique: 9, primary: '#16a34a', secondary: '#ffffff', skin: '#c48962', hair: '#18181b', top: '#14532d', pants: '#052e16', trim: '#ffffff', gloves: '#15803d', shoes: '#f8fafc', signatureName: 'Swing Seam Cannon', finisherName: 'Green Crescent Cyclone' },
+  { id: 'ayaan_qureshi', name: 'AYAAN QURESHI', title: 'Peshawar Eagle', origin: 'Islamabad, Pakistan', region: 'South Asia', style: 'muaythai', styleLabel: 'Himalayan Kushti Strike', bio: 'Mountain-forged grappler combining heavy throws with crisp forearm smashes.', power: 10, speed: 7, technique: 8, primary: '#059669', secondary: '#fbbf24', skin: '#cc926b', hair: '#18181b', top: '#064e3b', pants: '#1c1917', trim: '#fbbf24', gloves: '#047857', shoes: '#111827', signatureName: 'Karakoram Ram', finisherName: 'Margalla Peak Slam' },
+  { id: 'rohan_desilva', name: 'ROHAN DE SILVA', title: 'Colombo Sling', origin: 'Colombo, Sri Lanka', region: 'South Asia', style: 'pharaohStriker', styleLabel: 'Angampora Strike', bio: 'Unorthodox whipping-arm striker whose delayed angles shatter predictable blocks.', power: 8, speed: 9, technique: 10, primary: '#2563eb', secondary: '#facc15', skin: '#965c3b', hair: '#141212', top: '#1d4ed8', pants: '#0f172a', trim: '#facc15', gloves: '#1e3a8a', shoes: '#facc15', signatureName: 'Sling-Arm Laser', finisherName: 'Lanka Golden Spin' },
+  { id: 'tanzim_hasan', name: 'TANZIM HASAN', title: 'Bengal Tiger', origin: 'Dhaka, Bangladesh', region: 'South Asia', style: 'cricketStriker', styleLabel: 'Bengal Strike Karate', bio: 'Explosive wrist-flick striker powered by roaring crowd spirit and fierce low kicks.', power: 8, speed: 9, technique: 9, primary: '#15803d', secondary: '#dc2626', skin: '#b47750', hair: '#141418', top: '#14532d', pants: '#18181b', trim: '#dc2626', gloves: '#166534', shoes: '#dc2626', signatureName: 'Padma Claw Strike', finisherName: 'Royal Bengal Finisher' },
+  { id: 'rashid_zadran', name: 'RASHID ZADRAN', title: 'Kabul Mirage', origin: 'Kabul, Afghanistan', region: 'South Asia', style: 'tangoPlaymaker', styleLabel: 'Mystery Spin Boxing', bio: 'Hypnotic rhythm fighter mixing spin-feint sidesteps with deadly counter kicks.', power: 8, speed: 9, technique: 10, primary: '#0ea5e9', secondary: '#e11d48', skin: '#cf9770', hair: '#171717', top: '#0c4a6e', pants: '#111827', trim: '#38bdf8', gloves: '#0369a1', shoes: '#e11d48', signatureName: 'Googly Mirage Kick', finisherName: 'Hindu Kush Whirlwind' },
+  { id: 'tashi_gurung', name: 'TASHI GURUNG', title: 'Everest Guard', origin: 'Kathmandu, Nepal', region: 'South Asia', style: 'karate', styleLabel: 'Gorkha High-Altitude', bio: 'High-mountain warrior with iron endurance and heavy khukuri-arc chops.', power: 9, speed: 8, technique: 9, primary: '#dc2626', secondary: '#1d4ed8', skin: '#cca07a', hair: '#141418', top: '#991b1b', pants: '#1e293b', trim: '#f8fafc', gloves: '#7f1d1d', shoes: '#0f172a', signatureName: 'Annapurna Blade', finisherName: 'Sagarmatha Summit Drop' },
+
+  // Europe (8)
+  { id: 'harry_hart', name: 'HARRY HART', title: 'London Skipper', origin: 'Manchester, United Kingdom', region: 'Europe', style: 'cricketStriker', styleLabel: 'Queensberry Boxing', bio: 'Composed British striker built around crisp 1-2 box combos and iron guard counters.', power: 9, speed: 8, technique: 9, primary: '#ef4444', secondary: '#f8fafc', skin: '#efd0ba', hair: '#78350f', top: '#f1f5f9', pants: '#0f172a', trim: '#dc2626', gloves: '#b91c1c', shoes: '#1e293b', signatureName: 'Lords Straight Cross', finisherName: 'Crown Sovereign Uppercut' },
+  { id: 'kylian_moreau', name: 'KYLIAN MOREAU', title: 'Paris Jet', origin: 'Paris, France', region: 'Europe', style: 'aerialStriker', styleLabel: 'French Boxe Savate', bio: 'Blistering supersonic sprinter whose flying kicks cross the stage in a heartbeat.', power: 8, speed: 10, technique: 9, primary: '#2563eb', secondary: '#ef4444', skin: '#8c563a', hair: '#121010', top: '#1e3a8a', pants: '#0f172a', trim: '#ef4444', gloves: '#1d4ed8', shoes: '#ffffff', signatureName: 'Concorde Turbo Kick', finisherName: 'Tricolore Sonic Blitz' },
+  { id: 'enzo_bellini', name: 'ENZO BELLINI', title: 'Roman Sentinel', origin: 'Milan, Italy', region: 'Europe', style: 'tangoPlaymaker', styleLabel: 'Catenaccio Counter Arts', bio: 'Tactical defensive master who turns every blocked blow into a devastating launch.', power: 8, speed: 8, technique: 10, primary: '#0284c7', secondary: '#22c55e', skin: '#e4b898', hair: '#1c1917', top: '#1d4ed8', pants: '#0f172a', trim: '#ffffff', gloves: '#0369a1', shoes: '#16a34a', signatureName: 'San Siro Parry', finisherName: 'Azzurri Imperial Volley' },
+  { id: 'mateo_ruiz', name: 'MATEO RUIZ', title: 'Madrid Matador', origin: 'Madrid, Spain', region: 'Europe', style: 'taekwondo', styleLabel: 'Iberian Kickboxing', bio: 'Graceful high-kick specialist dancing around heavy hitters with sweeping crescent kicks.', power: 8, speed: 9, technique: 10, primary: '#dc2626', secondary: '#facc15', skin: '#deb08a', hair: '#18181b', top: '#991b1b', pants: '#18181b', trim: '#facc15', gloves: '#b91c1c', shoes: '#facc15', signatureName: 'Tiki-Taka Crescent', finisherName: 'Furia Roja Cyclone' },
+  { id: 'lukas_brand', name: 'LUKAS BRANDT', title: 'Munich Engine', origin: 'Munich, Germany', region: 'Europe', style: 'muaythai', styleLabel: 'Teutonic Kick-Grapple', bio: 'Disciplined powerhouse engine whose armored sweeps break through defensive walls.', power: 10, speed: 7, technique: 9, primary: '#f8fafc', secondary: '#18181b', skin: '#f0cfb6', hair: '#a16207', top: '#18181b', pants: '#27272a', trim: '#f8fafc', gloves: '#dc2626', shoes: '#18181b', signatureName: 'Panzer Overhand', finisherName: 'Bavaria Iron Driver' },
+  { id: 'bram_vandijk', name: 'BRAM VAN DIJK', title: 'Rotterdam Tower', origin: 'Rotterdam, Netherlands', region: 'Europe', style: 'dambeBrawler', styleLabel: 'Dutch K-1 Kickboxing', bio: 'Monumental Dutch heavyweight combining towering leg kicks with knockout lariats.', power: 10, speed: 7, technique: 8, primary: '#f97316', secondary: '#ffffff', skin: '#ecc4a7', hair: '#b45309', top: '#ea580c', pants: '#111827', trim: '#ffffff', gloves: '#c2410c', shoes: '#18181b', signatureName: 'Oranje Heavy Low', finisherName: 'North Sea Hammer' },
+  { id: 'bjorn_solberg', name: 'BJORN SOLBERG', title: 'Fjord Berserker', origin: 'Oslo, Norway', region: 'Europe', style: 'lucha', styleLabel: 'Nordic Glima Wrestling', bio: 'Frost-hardened mountain giant wielding seismic slams and thunderous chest strikes.', power: 10, speed: 6, technique: 8, primary: '#38bdf8', secondary: '#e2e8f0', skin: '#f2d3be', hair: '#ca8a04', top: '#1e293b', pants: '#0f172a', trim: '#38bdf8', gloves: '#0284c7', shoes: '#334155', signatureName: 'Glacier Avalanche', finisherName: 'Valhalla Frost Slam' },
+  { id: 'nikola_petrov', name: 'NIKOLA PETROV', title: 'Belgrade Steel', origin: 'Belgrade, Serbia', region: 'Europe', style: 'karate', styleLabel: 'Balkan Sambo Strike', bio: 'Stoic sambo striker pairing lightning uppercuts with ruthless takedowns.', power: 9, speed: 8, technique: 9, primary: '#dc2626', secondary: '#3b82f6', skin: '#e8c1a3', hair: '#27272a', top: '#1e3a8a', pants: '#18181b', trim: '#ef4444', gloves: '#b91c1c', shoes: '#0f172a', signatureName: 'Danube Uppercut', finisherName: 'Iron Slav Finisher' },
+
+  // Americas (8)
+  { id: 'vinicius_costa', name: 'VINICIUS COSTA', title: 'Rio Spark', origin: 'Rio de Janeiro, Brazil', region: 'Americas', style: 'capoeira', styleLabel: 'Samba Acro-Capoeira', bio: 'Dazzling trickster who vaults over low pokes into spinning multi-hit combos.', power: 8, speed: 10, technique: 9, primary: '#eab308', secondary: '#16a34a', skin: '#7c4c32', hair: '#121010', top: '#facc15', pants: '#15803d', trim: '#22c55e', gloves: '#ca8a04', shoes: '#ffffff', signatureName: 'Copacabana Flip', finisherName: 'Carnival Cyclone Kick' },
+  { id: 'diego_valdez', name: 'DIEGO VALDEZ', title: 'Andes Striker', origin: 'Bogota, Colombia', region: 'Americas', style: 'aerialStriker', styleLabel: 'Andean Volley Savate', bio: 'High-altitude flyer known for effortless mid-air jump kicks and crisp volleys.', power: 8, speed: 9, technique: 9, primary: '#facc15', secondary: '#2563eb', skin: '#c68c65', hair: '#18181b', top: '#eab308', pants: '#1e3a8a', trim: '#dc2626', gloves: '#1d4ed8', shoes: '#facc15', signatureName: 'Condor Air Spike', finisherName: 'El Dorado Sky Volley' },
+  { id: 'carlos_mendoza', name: 'CARLOS MENDOZA', title: 'Aztec Shadow', origin: 'Guadalajara, Mexico', region: 'Americas', style: 'lucha', styleLabel: 'Lucha Tecnico', bio: 'Agile luchador blending soaring dropkicks with spinning backbreakers.', power: 9, speed: 8, technique: 8, primary: '#16a34a', secondary: '#ef4444', skin: '#ce946c', hair: '#1c1917', top: '#14532d', pants: '#7f1d1d', trim: '#f8fafc', gloves: '#16a34a', shoes: '#ef4444', signatureName: 'Ocelot Hurricanrana', finisherName: 'Mayan Sun Driver' },
+  { id: 'marcus_vance', name: 'MARCUS VANCE', title: 'Brooklyn Hammer', origin: 'New York, USA', region: 'Americas', style: 'dambeBrawler', styleLabel: 'Golden Gloves Boxing', bio: 'Streetwise heavyweight champion packing devastating straight crosses.', power: 10, speed: 8, technique: 8, primary: '#ef4444', secondary: '#38bdf8', skin: '#7a4a31', hair: '#111111', top: '#18181b', pants: '#1e293b', trim: '#ef4444', gloves: '#dc2626', shoes: '#f8fafc', signatureName: '5-Borough Hook', finisherName: 'Empire State Knockout' },
+  { id: 'elena_reyes', name: 'ELENA REYES', title: 'Miami Viper', origin: 'Miami, USA', region: 'Americas', style: 'kunoichi', styleLabel: 'Modern Kickboxing', bio: 'Razor-sharp striker switching effortlessly between jab pressure and whip roundhouses.', power: 7, speed: 10, technique: 9, primary: '#e879f9', secondary: '#22d3ee', skin: '#d89f79', hair: '#27272a', top: '#3b0764', pants: '#0f172a', trim: '#22d3ee', gloves: '#c026d3', shoes: '#06b6d4', signatureName: 'Vice Neon Rush', finisherName: 'Neon Hurricane Slash' },
+  { id: 'federico_paz', name: 'FEDERICO PAZ', title: 'Montevideo Wall', origin: 'Montevideo, Uruguay', region: 'Americas', style: 'tangoPlaymaker', styleLabel: 'Garra Charrúa', bio: 'Relentless warrior who absorbs pressure and counters with surgical precision.', power: 9, speed: 8, technique: 9, primary: '#38bdf8', secondary: '#18181b', skin: '#dfb18f', hair: '#1c1917', top: '#0284c7', pants: '#18181b', trim: '#ffffff', gloves: '#0369a1', shoes: '#18181b', signatureName: 'Celeste Iron Sweep', finisherName: 'Rio Plata Finisher' },
+  { id: 'liam_fraser', name: 'LIAM FRASER', title: 'Toronto Maple', origin: 'Toronto, Canada', region: 'Americas', style: 'karate', styleLabel: 'Northern Full-Contact', bio: 'Steady tactical martial artist engineered for crisp spacing and launchers.', power: 8, speed: 8, technique: 9, primary: '#ef4444', secondary: '#f8fafc', skin: '#edd0ba', hair: '#451a03', top: '#991b1b', pants: '#18181b', trim: '#ffffff', gloves: '#b91c1c', shoes: '#111827', signatureName: 'North Star Upper', finisherName: 'Arctic Surge Finisher' },
+  { id: 'alexis_soto', name: 'ALEXIS SOTO', title: 'Andean Wind', origin: 'Santiago, Chile', region: 'Americas', style: 'taekwondo', styleLabel: 'Cordillera Kick-Do', bio: 'Rapid long-range kicker turning every step forward into three rapid kicks.', power: 8, speed: 10, technique: 8, primary: '#dc2626', secondary: '#2563eb', skin: '#d59d78', hair: '#18181b', top: '#1e3a8a', pants: '#111827', trim: '#dc2626', gloves: '#b91c1c', shoes: '#f8fafc', signatureName: 'Atacama Tornado', finisherName: 'Pacific Storm 720' },
+
+  // Middle East & Africa (8)
+  { id: 'achraf_hakim', name: 'ACHRAF HAKIM', title: 'Atlas Rocket', origin: 'Casablanca, Morocco', region: 'Middle East & Africa', style: 'pharaohStriker', styleLabel: 'Maghreb Blitz Savate', bio: 'Supersonic wing striker blending acrobatic sweeps with unstoppable dash punches.', power: 8, speed: 10, technique: 9, primary: '#dc2626', secondary: '#16a34a', skin: '#c18660', hair: '#141418', top: '#991b1b', pants: '#064e3b', trim: '#facc15', gloves: '#16a34a', shoes: '#dc2626', signatureName: 'Atlas Wing Blitz', finisherName: 'Sahara Lion Cyclone' },
+  { id: 'sadio_diallo', name: 'SADIO DIALLO', title: 'Dakar Gazelle', origin: 'Dakar, Senegal', region: 'Middle East & Africa', style: 'capoeira', styleLabel: 'Laamb & Acro Strike', bio: 'Senegalese wrestling speedster uniting traditional Laamb throws with flying kicks.', power: 9, speed: 10, technique: 9, primary: '#16a34a', secondary: '#facc15', skin: '#673d26', hair: '#100e0e', top: '#15803d', pants: '#111827', trim: '#facc15', gloves: '#eab308', shoes: '#16a34a', signatureName: 'Teranga Spiral', finisherName: 'Dakar Golden Meteor' },
+  { id: 'kofi_mensah', name: 'KOFI MENSAH', title: 'Accra Fortress', origin: 'Accra, Ghana', region: 'Middle East & Africa', style: 'dambeBrawler', styleLabel: 'Asante Heavy Guard', bio: 'Armored midfielder brawler delivering bone-shaking uppercuts and clinch slams.', power: 10, speed: 7, technique: 8, primary: '#eab308', secondary: '#dc2626', skin: '#643a24', hair: '#121010', top: '#18181b', pants: '#1e293b', trim: '#facc15', gloves: '#b91c1c', shoes: '#16a34a', signatureName: 'Black Star Slam', finisherName: 'Gold Coast Impact' },
+  { id: 'omar_khalil', name: 'OMAR KHALIL', title: 'Riyadh Falcon', origin: 'Riyadh, Saudi Arabia', region: 'Middle East & Africa', style: 'aerialStriker', styleLabel: 'Falcon Desert Martial', bio: 'High-flying striker tearing across floodlit stadiums with golden aerial kicks.', power: 9, speed: 9, technique: 9, primary: '#10b981', secondary: '#fbbf24', skin: '#be845d', hair: '#141418', top: '#065f46', pants: '#0f172a', trim: '#fbbf24', gloves: '#047857', shoes: '#f8fafc', signatureName: 'Falcon Sky Strike', finisherName: 'Arabian Crown Volley' },
+  { id: 'farid_mansoor', name: 'FARID MANSOOR', title: 'Dubai Mirage', origin: 'Dubai, UAE', region: 'Middle East & Africa', style: 'pharaohStriker', styleLabel: 'Holo-Cyber Jiu-Jitsu', bio: 'Luxury arena champion blending sharp grappling throws with glowing strikes.', power: 8, speed: 9, technique: 10, primary: '#22d3ee', secondary: '#fbbf24', skin: '#c48a63', hair: '#18181b', top: '#0f172a', pants: '#1e293b', trim: '#22d3ee', gloves: '#0891b2', shoes: '#fbbf24', signatureName: 'Burj Pulse Palm', finisherName: 'Mirage Skyline Burst' },
+  { id: 'ibrahim_coulibaly', name: 'IBRAHIM COULIBALY', title: 'Abidjan Elephant', origin: 'Abidjan, Ivory Coast', region: 'Middle East & Africa', style: 'lucha', styleLabel: 'West African Power Slam', bio: 'Colossal heavyweight grappler whose lariats and suplexes echo across arenas.', power: 10, speed: 7, technique: 8, primary: '#f97316', secondary: '#16a34a', skin: '#623923', hair: '#111010', top: '#c2410c', pants: '#14532d', trim: '#ffffff', gloves: '#ea580c', shoes: '#16a34a', signatureName: 'Ivory Tusker Slam', finisherName: 'Elephant Stampede' },
+  { id: 'amara_nyoka', name: 'AMARA NYOKA', title: 'Nairobi Dawn', origin: 'Nairobi, Kenya', region: 'Middle East & Africa', style: 'kunoichi', styleLabel: 'Savannah Wind Kempo', bio: 'Tireless marathon endurance striker with blinding footwork and crisp air strikes.', power: 7, speed: 10, technique: 10, primary: '#dc2626', secondary: '#22c55e', skin: '#6d4129', hair: '#141111', top: '#18181b', pants: '#0f172a', trim: '#dc2626', gloves: '#16a34a', shoes: '#ffffff', signatureName: 'Rift Valley Dash', finisherName: 'Serengeti Dawn Slash' },
+  { id: 'thabo_nkosi', name: 'THABO NKOSI', title: 'Cape Protea', origin: 'Johannesburg, South Africa', region: 'Middle East & Africa', style: 'paceBowler', styleLabel: 'Highveld Pace Strike', bio: 'Inspired by lethal fast bowlers — explosive pace rushdowns and heavy yorker sweeps.', power: 9, speed: 9, technique: 9, primary: '#16a34a', secondary: '#facc15', skin: '#74452c', hair: '#121010', top: '#14532d', pants: '#18181b', trim: '#facc15', gloves: '#eab308', shoes: '#f8fafc', signatureName: 'Highveld Lightning', finisherName: 'Rainbow Nation Storm' },
+];
+
+for (const seed of EXPANSION_ROSTER_SEEDS) {
+  const dmgMult = Number((0.92 + (seed.power - 7) * 0.055).toFixed(2));
+  FIGHTERS.push({
+    id: seed.id,
+    name: seed.name,
+    title: seed.title,
+    origin: seed.origin,
+    region: seed.region,
+    portraitUrl: '',
+    style: seed.style,
+    styleLabel: seed.styleLabel,
+    bio: seed.bio,
+    stats: { power: seed.power, speed: seed.speed, technique: seed.technique },
+    walkSpeed: Number((4.55 + seed.speed * 0.125).toFixed(2)),
+    sidestepSpeed: Number((5.85 + seed.technique * 0.165).toFixed(2)),
+    jumpForce: Number((8.65 + seed.speed * 0.17).toFixed(2)),
+    damageMultiplier: dmgMult,
+    palette: {
+      primary: seed.primary,
+      secondary: seed.secondary,
+      skin: seed.skin,
+      hair: seed.hair,
+      top: seed.top,
+      pants: seed.pants,
+      trim: seed.trim,
+      gloves: seed.gloves,
+      shoes: seed.shoes,
+    },
+    signatureName: seed.signatureName,
+    commandList: [
+      { name: 'Signature Rush', keys: 'LP → LP → RP', property: 'Fast 3-Hit Combo' },
+      { name: 'Reflex Parry', keys: 'Counter (R)', property: 'Timed Deflect & Counter' },
+      { name: 'Apex Grapple', keys: 'Throw (E)', property: 'Unblockable Slam' },
+      { name: seed.signatureName, keys: 'Special (I / Q)', property: 'High-Impact Launch' },
+      { name: seed.finisherName, keys: 'Finisher (H)', property: 'Cinematic Slow-Mo Art' },
+    ],
+    moves: customizeMoves({
+      rp: { damage: 11 + Math.round(seed.power * 0.4) },
+      lk: { startup: seed.speed >= 9 ? 0.105 : 0.13, chainNext: { rk: 'rk' } },
+      rageSpecial: {
+        name: seed.signatureName,
+        damage: 25 + Math.round(seed.power * 0.45),
+        animType: seed.style === 'lucha' || seed.style === 'dambeBrawler' ? 'lariat' : seed.speed >= 9 ? 'spinningKick' : 'electricFist',
+      },
+      finisher: { name: seed.finisherName, damage: 37 + Math.round(seed.power * 0.5) },
+    }),
+  });
+}
+
 export type StageId =
   | 'temple'
   | 'rooftop'
@@ -905,12 +1031,27 @@ export type StageId =
   | 'neoncity'
   | 'dojo'
   | 'cricketground'
-  | 'stadium';
+  | 'stadium'
+  | 'mountain'
+  | 'snow'
+  | 'underground'
+  | 'futuristic';
+
+export type StageCategory =
+  | 'Stadium'
+  | 'Mountain'
+  | 'City'
+  | 'Underground'
+  | 'Desert'
+  | 'Snow'
+  | 'Futuristic'
+  | 'Country';
 
 export interface StageConfig {
   id: StageId;
   name: string;
   country: string;
+  category: StageCategory;
   subtitle: string;
   fogColor: string;
   skyTop: string;
@@ -924,6 +1065,7 @@ export const STAGES: StageConfig[] = [
     id: 'temple',
     name: 'KYOTO MOONLIT TEMPLE',
     country: 'Japan',
+    category: 'Country',
     subtitle: 'Ancient Stone Courtyard · Autumn Sakura',
     fogColor: '#121626',
     skyTop: '#0b0e1a',
@@ -935,6 +1077,7 @@ export const STAGES: StageConfig[] = [
     id: 'cricketground',
     name: 'MUMBAI FLOODLIT OVAL',
     country: 'India',
+    category: 'Stadium',
     subtitle: 'Wankhede Floodlights · Roaring Stadium Bowl',
     fogColor: '#0e1629',
     skyTop: '#060c1a',
@@ -946,6 +1089,7 @@ export const STAGES: StageConfig[] = [
     id: 'arena',
     name: 'LONDON GRAND COLOSSEUM',
     country: 'United Kingdom',
+    category: 'Stadium',
     subtitle: 'Championship Stadium · Spotlight Crowd',
     fogColor: '#101424',
     skyTop: '#070a14',
@@ -957,6 +1101,7 @@ export const STAGES: StageConfig[] = [
     id: 'forest',
     name: 'BAHIA EMERALD GROVE',
     country: 'Brazil',
+    category: 'Country',
     subtitle: 'Salvador Bamboo Sanctuary · Drifting Mist',
     fogColor: '#0c1d18',
     skyTop: '#06120f',
@@ -968,6 +1113,7 @@ export const STAGES: StageConfig[] = [
     id: 'rooftop',
     name: 'SEOUL SKY HELIPAD',
     country: 'South Korea',
+    category: 'City',
     subtitle: 'High-Altitude Steel Pad · Gangnam Skyline',
     fogColor: '#17111e',
     skyTop: '#0c0814',
@@ -979,6 +1125,7 @@ export const STAGES: StageConfig[] = [
     id: 'desert',
     name: 'GIZA SCORCHED OBELISKS',
     country: 'Egypt',
+    category: 'Desert',
     subtitle: 'Sun-Baked Canyon · Ancient Sandstone Pillars',
     fogColor: '#2a180d',
     skyTop: '#1c0f08',
@@ -990,6 +1137,7 @@ export const STAGES: StageConfig[] = [
     id: 'industrial',
     name: 'LAHORE IRON FOUNDRY',
     country: 'Pakistan',
+    category: 'Underground',
     subtitle: 'Molten Steel Works · Heavy Reactors',
     fogColor: '#1c120f',
     skyTop: '#0f0907',
@@ -1001,6 +1149,7 @@ export const STAGES: StageConfig[] = [
     id: 'neoncity',
     name: 'DUBAI CYBER SKYLINE',
     country: 'UAE',
+    category: 'City',
     subtitle: 'Rain-Slicked Asphalt · Neon Towers',
     fogColor: '#0e0b22',
     skyTop: '#070514',
@@ -1012,6 +1161,7 @@ export const STAGES: StageConfig[] = [
     id: 'dojo',
     name: 'BUENOS AIRES TIMBER DOJO',
     country: 'Argentina',
+    category: 'Country',
     subtitle: 'Polished Hinoki Hall · Warm Lanterns',
     fogColor: '#1b1410',
     skyTop: '#100b08',
@@ -1023,6 +1173,7 @@ export const STAGES: StageConfig[] = [
     id: 'stadium',
     name: 'LISBON CHAMPIONS PITCH',
     country: 'Portugal',
+    category: 'Stadium',
     subtitle: 'Floodlit Turf Arena · Golden Archway',
     fogColor: '#0c1a16',
     skyTop: '#050d0a',
@@ -1030,7 +1181,139 @@ export const STAGES: StageConfig[] = [
     accentColor: '#22c55e',
     bonusTheme: 'Trophy Gold & Victor Gems',
   },
+  {
+    id: 'mountain',
+    name: 'HIMALAYAN CLOUD SUMMIT',
+    country: 'Nepal',
+    category: 'Mountain',
+    subtitle: 'High-Altitude Crags · Prayer Flags & Alpine Winds',
+    fogColor: '#141e2e',
+    skyTop: '#08101c',
+    skyBottom: '#263c5a',
+    accentColor: '#60a5fa',
+    bonusTheme: 'Summit Relics & Spirit Orbs',
+  },
+  {
+    id: 'snow',
+    name: 'ARCTIC FROST GLACIER',
+    country: 'Norway',
+    category: 'Snow',
+    subtitle: 'Aurora Ice Ring · Crystalline Frost Pillars',
+    fogColor: '#0c1c2c',
+    skyTop: '#040b14',
+    skyBottom: '#163854',
+    accentColor: '#7dd3fc',
+    bonusTheme: 'Frost Shards & Vitality Tonics',
+  },
+  {
+    id: 'underground',
+    name: 'LONDON SUBWAY FIGHT VAULT',
+    country: 'United Kingdom',
+    category: 'Underground',
+    subtitle: 'Steel Cage Bunker · Subterranean Hazard Lights',
+    fogColor: '#141316',
+    skyTop: '#09090b',
+    skyBottom: '#27242b',
+    accentColor: '#f59e0b',
+    bonusTheme: 'Vault Gold & Fury Cells',
+  },
+  {
+    id: 'futuristic',
+    name: 'NEO-SEOUL HOLO CORE',
+    country: 'South Korea',
+    category: 'Futuristic',
+    subtitle: 'Orbital Alloy Ring · Floating Plasma Monoliths',
+    fogColor: '#0b0c24',
+    skyTop: '#050614',
+    skyBottom: '#1e1b4b',
+    accentColor: '#c084fc',
+    bonusTheme: 'Quantum Gems & Hyper Orbs',
+  },
 ];
+
+/**
+ * Exact dynamic stage countdown curve:
+ * Stage 1 = 180s, Stage 25 = 120s, Stage 50 = 90s, Stage 75 = 60s, Stage 100 = 30s
+ */
+export function getStageCountdownSeconds(stageNumber: number): number {
+  const n = Math.max(1, Math.min(100, Math.round(stageNumber)));
+  if (n <= 25) {
+    return Math.round(180 - ((n - 1) / 24) * 60);
+  }
+  if (n <= 50) {
+    return Math.round(120 - ((n - 25) / 25) * 30);
+  }
+  if (n <= 75) {
+    return Math.round(90 - ((n - 50) / 25) * 30);
+  }
+  return Math.round(60 - ((n - 75) / 25) * 30);
+}
+
+export interface StoryStageDef {
+  stageNumber: number;
+  name: string;
+  stageId: StageId;
+  opponentId: string;
+  timerSeconds: number;
+  difficultyTier: 'Rookie' | 'Pro' | 'Master' | 'Grandmaster' | 'Apex';
+  aiAggression: number;
+  hpMultiplier: number;
+  damageScale: number;
+  isBoss: boolean;
+  rewardCoins: number;
+  rewardGems: number;
+  rewardSkillPoints: number;
+  unlockFighterId?: string;
+  unlockCosmeticId?: string;
+  achievementTag?: string;
+}
+
+const COSMETIC_STAGE_REWARDS: Record<number, string> = {
+  10: 'vfx_electric_sparks',
+  20: 'outfit_crimson_dragon',
+  35: 'mask_cyber_visor',
+  50: 'outfit_gold_champion',
+  65: 'gloves_titanium',
+  80: 'acc_champion_belt',
+  100: 'vfx_golden_championship',
+};
+
+export const STORY_STAGES_100: StoryStageDef[] = Array.from({ length: 100 }, (_, idx) => {
+  const n = idx + 1;
+  const stage = STAGES[idx % STAGES.length];
+  const opponent = FIGHTERS[(idx + 1) % FIGHTERS.length];
+  const isBoss = n % 5 === 0 || n === 100;
+  const difficultyTier: StoryStageDef['difficultyTier'] =
+    n <= 20 ? 'Rookie' : n <= 45 ? 'Pro' : n <= 70 ? 'Master' : n <= 90 ? 'Grandmaster' : 'Apex';
+  const tierNames: Record<StoryStageDef['difficultyTier'], string> = {
+    Rookie: 'Challenger Gate',
+    Pro: 'Contender Circuit',
+    Master: 'Grand Prix Ascent',
+    Grandmaster: 'Apex Gauntlet',
+    Apex: 'Iron Sovereign Trial',
+  };
+  const unlockIdx = n % 2 === 0 && n <= 84 ? 12 + Math.floor((n - 2) / 2) : -1;
+  const unlockFighterId = unlockIdx >= 12 && unlockIdx < FIGHTERS.length ? FIGHTERS[unlockIdx].id : undefined;
+
+  return {
+    stageNumber: n,
+    name: isBoss ? `BOSS ${n}: ${opponent.name}` : `Stage ${n} · ${tierNames[difficultyTier]}`,
+    stageId: stage.id,
+    opponentId: opponent.id,
+    timerSeconds: getStageCountdownSeconds(n),
+    difficultyTier,
+    aiAggression: Number((0.72 + (n / 100) * 0.72).toFixed(2)),
+    hpMultiplier: Number((0.92 + (n / 100) * 0.95).toFixed(2)),
+    damageScale: Number((0.85 + (n / 100) * 0.7).toFixed(2)),
+    isBoss,
+    rewardCoins: 75 + n * 6 + (isBoss ? 120 : 0),
+    rewardGems: n % 10 === 0 ? 12 : isBoss ? 5 : n % 3 === 0 ? 2 : 1,
+    rewardSkillPoints: n % 10 === 0 ? 3 : isBoss ? 2 : n % 2 === 0 ? 1 : 0,
+    unlockFighterId,
+    unlockCosmeticId: COSMETIC_STAGE_REWARDS[n],
+    achievementTag: n === 1 || n === 25 || n === 50 || n === 75 || n === 100 ? `story_stage_${n}` : undefined,
+  };
+});
 
 export interface TournamentDef {
   id: string;
@@ -1074,8 +1357,8 @@ export const TOURNAMENTS: TournamentDef[] = [
     id: 'iron_crown',
     name: 'GLOBAL IRON FIST GRAND PRIX',
     subtitle: '5-Bout Elite Legends Championship',
-    stageIds: ['rooftop', 'dojo', 'stadium', 'neoncity', 'arena'],
-    rivalPool: ['santiago', 'kwame', 'akane', 'eltigre', 'renji'],
+    stageIds: ['mountain', 'snow', 'underground', 'futuristic', 'stadium'],
+    rivalPool: ['bjorn_solberg', 'minho_kwon', 'harry_hart', 'eltigre', 'renji'],
     rewardGold: 650,
     rewardGems: 25,
     rewardPoints: 900,
@@ -1083,3 +1366,4 @@ export const TOURNAMENTS: TournamentDef[] = [
     costGems: 15,
   },
 ];
+

@@ -3,7 +3,10 @@ import {
   Award,
   CalendarCheck,
   CheckCircle2,
+  Crown,
   Flame,
+  Gem,
+  Lock,
   Sparkles,
   Target,
   Trophy,
@@ -11,11 +14,14 @@ import {
 } from 'lucide-react';
 import {
   ACHIEVEMENTS,
+  BATTLE_PASS_PREMIUM_GEM_COST,
+  BATTLE_PASS_TIERS,
   DAILY_MISSIONS,
   DAILY_REWARDS,
   SPECIAL_EVENT_SUBTITLE,
   SPECIAL_EVENT_TIERS,
   SPECIAL_EVENT_TITLE,
+  WEEKLY_MISSIONS,
 } from '../game/catalog';
 import { STAGES } from '../game/fighters';
 import {
@@ -24,6 +30,7 @@ import {
   computeTournamentRank,
   getAchievementMetricValue,
   getMissionMetricValue,
+  getWeeklyMetricValue,
   xpForNextLevel,
 } from '../game/storage';
 
@@ -31,30 +38,36 @@ interface RewardsAchievementsModalProps {
   progress: PlayerProgress;
   onClaimDaily: () => void;
   onClaimMission: (id: string) => void;
+  onClaimWeeklyMission: (id: string) => void;
+  onUnlockBattlePassPremium: () => void;
+  onClaimBattlePassTier: (tier: number, track: 'free' | 'paid') => void;
   onClaimEventTier: (id: string) => void;
   onClaimAchievement: (id: string) => void;
   onClose: () => void;
 }
 
-type RewardsTab = 'daily' | 'missions' | 'event' | 'achievements';
+type RewardsTab = 'battlepass' | 'weekly' | 'daily' | 'missions' | 'event' | 'achievements';
 
 export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> = ({
   progress,
   onClaimDaily,
   onClaimMission,
+  onClaimWeeklyMission,
+  onUnlockBattlePassPremium,
+  onClaimBattlePassTier,
   onClaimEventTier,
   onClaimAchievement,
   onClose,
 }) => {
-  const [tab, setTab] = useState<RewardsTab>('daily');
+  const [tab, setTab] = useState<RewardsTab>('battlepass');
   const dailyReady = canClaimDailyReward(progress);
   const nextXp = xpForNextLevel(progress.level);
   const xpPct = Math.min(100, Math.round((progress.xp / nextXp) * 100));
   const rank = computeTournamentRank(progress.totalWins, progress.level);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/80">
-      <div className="w-full max-w-4xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-5 bg-black/80">
+      <div className="w-full max-w-4xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-3.5 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -63,10 +76,10 @@ export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> =
             </div>
             <div>
               <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-wide">
-                REWARDS, MISSIONS &amp; SPECIAL EVENTS
+                BATTLE PASS, MISSIONS &amp; REWARDS
               </h2>
               <p className="text-xs text-stone-400">
-                Earn Gold, Premium Gems, Spin Tickets &amp; XP across daily challenges
+                Earn Battle Pass XP, Gold, Gems, Skill Points &amp; exclusive cosmetic skins
               </p>
             </div>
           </div>
@@ -102,6 +115,9 @@ export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> =
               <span className="px-2.5 py-1 rounded bg-white/5 text-cyan-300">
                 {progress.gems} Gems
               </span>
+              <span className="px-2.5 py-1 rounded bg-white/5 text-emerald-300">
+                {progress.skillPoints} SP
+              </span>
             </div>
           </div>
           <div className="h-2.5 bg-black/50 rounded-full overflow-hidden border border-white/10">
@@ -112,7 +128,7 @@ export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> =
           </div>
           <div className="flex justify-between text-[11px] text-stone-400 mt-1 font-mono-num">
             <span>XP: {progress.xp} / {nextXp}</span>
-            <span>Level-Up Bonus: +{90 + (progress.level + 1) * 15} Gold &amp; +2 Gems</span>
+            <span>Battle Pass XP: {progress.battlePassXp}</span>
           </div>
         </div>
 
@@ -120,6 +136,8 @@ export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> =
         <div className="flex items-center gap-1.5 py-3 overflow-x-auto shrink-0">
           {(
             [
+              ['battlepass', 'Battle Pass S1'],
+              ['weekly', 'Weekly Missions'],
               ['daily', '7-Day Check-In'],
               ['missions', 'Daily Missions'],
               ['event', 'Special Event'],
@@ -142,6 +160,161 @@ export const RewardsAchievementsModal: React.FC<RewardsAchievementsModalProps> =
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+          {tab === 'battlepass' && (
+            <div className="space-y-3">
+              <div className="rounded-xl bg-gradient-to-r from-[#171226] via-[#14192c] to-[#23141a] border border-amber-400/45 p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-display font-bold uppercase tracking-widest text-amber-400">
+                    <Crown className="w-4 h-4" /> SEASON 1 · IRON CROWN PASS (FAIR-PLAY COSMETIC TRACK)
+                  </div>
+                  <div className="text-xs text-stone-300 mt-1">
+                    Current BP XP: <strong className="text-white font-mono-num">{progress.battlePassXp}</strong> · Unlock 15 tiers across Free &amp; Premium tracks
+                  </div>
+                </div>
+                {progress.battlePassPremium ? (
+                  <span className="px-3 py-1.5 rounded-md bg-emerald-500/20 border border-emerald-400/50 text-xs font-display font-bold text-emerald-300">
+                    PREMIUM ACTIVE
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={progress.gems < BATTLE_PASS_PREMIUM_GEM_COST}
+                    onClick={onUnlockBattlePassPremium}
+                    className="min-h-[38px] px-4 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 disabled:opacity-40 text-stone-950 font-display font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Gem className="w-3.5 h-3.5" />
+                    <span>Unlock Premium ({BATTLE_PASS_PREMIUM_GEM_COST} Gems)</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {BATTLE_PASS_TIERS.map((bp) => {
+                  const unlocked = progress.battlePassXp >= bp.xpRequired;
+                  const freeClaimed = progress.claimedBpFree.includes(bp.tier);
+                  const paidClaimed = progress.claimedBpPaid.includes(bp.tier);
+                  return (
+                    <div
+                      key={bp.tier}
+                      className={`rounded-lg border p-3 grid grid-cols-1 md:grid-cols-[90px_1fr_1fr] gap-2.5 items-center ${
+                        unlocked ? 'bg-[#121625] border-amber-400/40' : 'bg-[#0e111c] border-white/10'
+                      }`}
+                    >
+                      <div className="text-center md:text-left">
+                        <div className="font-display font-bold text-sm text-white">TIER {bp.tier}</div>
+                        <div className="text-[10px] font-mono-num text-stone-400">{bp.xpRequired} BP XP</div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded bg-[#0a0d16] border border-white/10 px-3 py-2 text-xs">
+                        <div>
+                          <div className="text-[10px] text-stone-400 uppercase">Free Track</div>
+                          <div className="text-amber-300 font-semibold">{bp.freeReward.label}</div>
+                        </div>
+                        {freeClaimed ? (
+                          <span className="text-emerald-400 text-[11px] font-bold">Claimed</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!unlocked}
+                            onClick={() => onClaimBattlePassTier(bp.tier, 'free')}
+                            className="px-2.5 py-1 rounded bg-amber-500 disabled:bg-white/10 disabled:text-stone-500 text-stone-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            {unlocked ? 'Claim' : 'Locked'}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded bg-[#141122] border border-cyan-400/25 px-3 py-2 text-xs">
+                        <div>
+                          <div className="text-[10px] text-cyan-300 uppercase">Premium Track</div>
+                          <div className="text-white font-semibold">{bp.paidReward.label}</div>
+                        </div>
+                        {paidClaimed ? (
+                          <span className="text-emerald-400 text-[11px] font-bold">Claimed</span>
+                        ) : !progress.battlePassPremium ? (
+                          <Lock className="w-4 h-4 text-stone-500" />
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!unlocked}
+                            onClick={() => onClaimBattlePassTier(bp.tier, 'paid')}
+                            className="px-2.5 py-1 rounded bg-cyan-400 disabled:bg-white/10 disabled:text-stone-500 text-stone-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            {unlocked ? 'Claim' : 'Locked'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'weekly' && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Target className="w-4 h-4 text-cyan-400" />
+                <h3 className="font-display font-bold text-base text-white tracking-wide">
+                  WEEKLY CHAMPIONSHIP MISSIONS ({progress.weeklyKey})
+                </h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {WEEKLY_MISSIONS.map((wm) => {
+                  const claimed = progress.claimedWeeklyMissions.includes(wm.id);
+                  const val = getWeeklyMetricValue(progress, wm.metric);
+                  const pct = Math.min(100, Math.round((val / wm.target) * 100));
+                  const ready = !claimed && val >= wm.target;
+
+                  return (
+                    <div
+                      key={wm.id}
+                      className={`rounded-lg border p-3.5 flex items-center justify-between gap-3 ${
+                        claimed
+                          ? 'bg-emerald-950/20 border-emerald-500/30'
+                          : ready
+                            ? 'bg-cyan-500/12 border-cyan-400/70'
+                            : 'bg-[#121624] border-white/10'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-display font-bold text-sm text-white truncate">
+                            {wm.title}
+                          </span>
+                          <span className="text-[10px] font-mono-num text-stone-400">
+                            ({Math.min(val, wm.target)}/{wm.target})
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-400 mb-1.5">{wm.description}</p>
+                        <div className="h-1.5 bg-black/50 rounded-full overflow-hidden mb-1">
+                          <div className="h-full bg-cyan-400" style={{ width: `${pct}%` }} />
+                        </div>
+                        <div className="text-[10px] font-mono-num text-cyan-300">
+                          +{wm.rewardGold}G · +{wm.rewardGems} Gems · +{wm.rewardSkillPoints} SP · +{wm.rewardBpXp} BP XP
+                        </div>
+                      </div>
+                      {claimed ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 shrink-0">
+                          <CheckCircle2 className="w-4 h-4" /> Claimed
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!ready}
+                          onClick={() => onClaimWeeklyMission(wm.id)}
+                          className="min-h-[36px] px-3 rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:bg-white/5 disabled:text-stone-500 text-stone-950 font-bold text-xs shrink-0 cursor-pointer"
+                        >
+                          {ready ? 'Claim' : 'In Progress'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {tab === 'daily' && (
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">

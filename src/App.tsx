@@ -12,6 +12,14 @@ const CharacterSelect = lazy(() =>
 const FighterHUD = lazy(() =>
   import('./components/FighterHUD').then((m) => ({ default: m.FighterHUD })),
 );
+const StageLadderModal = lazy(() =>
+  import('./components/StageLadderModal').then((m) => ({ default: m.StageLadderModal })),
+);
+const SocialMultiplayerModal = lazy(() =>
+  import('./components/SocialMultiplayerModal').then((m) => ({
+    default: m.SocialMultiplayerModal,
+  })),
+);
 const CommandListModal = lazy(() =>
   import('./components/CommandListModal').then((m) => ({ default: m.CommandListModal })),
 );
@@ -41,6 +49,7 @@ const StoreModal = lazy(() =>
 const UpgradeDojoModal = lazy(() =>
   import('./components/UpgradeDojoModal').then((m) => ({ default: m.UpgradeDojoModal })),
 );
+
 import { auth } from './firebase';
 import { adMobService } from './game/admob';
 import { CosmeticSlot } from './game/catalog';
@@ -51,22 +60,44 @@ import type {
   GameScreenMode,
   PlayMode,
 } from './game/engine';
-import { FIGHTERS, STAGES, StageId, TOURNAMENTS } from './game/fighters';
-import { AuthUserInfo, subscribeAuthState, syncPlayerToCloud } from './game/leaderboard';
+import {
+  FIGHTERS,
+  STAGES,
+  STORY_STAGES_100,
+  StageId,
+  type StoryStageDef,
+  TOURNAMENTS,
+} from './game/fighters';
+import {
+  AuthUserInfo,
+  loadCloudSave,
+  subscribeAuthState,
+  syncPlayerToCloud,
+} from './game/leaderboard';
+import {
+  type MatchRoomRecord,
+  WebRtcSessionManager,
+  ensurePublicProfile,
+  updateRoomStatus,
+} from './game/multiplayer';
 import { soundEngine } from './game/sound';
 import {
   FighterUpgradeStat,
   GameSettings,
+  type PlayerProgress,
   SaveData,
   applyMatchOutcome,
   claimAchievementReward,
+  claimBattlePassTier,
   claimDailyReward,
   claimEventTierReward,
   claimMissionReward,
+  claimWeeklyMission,
   computeFighterCombatStats,
   equipCosmeticForFighter,
   getEquippedCosmetics,
   loadSaveData,
+  mergeCloudSave,
   persistSaveData,
   purchaseCosmetic,
   purchaseCurrencyOffer,
@@ -75,6 +106,8 @@ import {
   purchaseTournament,
   resetAllSaveData,
   spinLuckyWheel,
+  unlockBattlePassPremium,
+  unlockSkillNode,
   upgradeFighterStat,
 } from './game/storage';
 import { useOnlineStatus, usePWAInstall } from './hooks/usePWAInstall';
@@ -94,7 +127,7 @@ const INITIAL_HUD: BattleHudSnapshot = {
   isMatchOver: false,
   paused: false,
   hitFlash: 0,
-  playMode: 'arcade',
+  playMode: 'career',
   stageId: STAGES[0].id,
   stageName: STAGES[0].name,
   fps: 60,
@@ -108,6 +141,7 @@ const INITIAL_HUD: BattleHudSnapshot = {
   matchCountersLanded: 0,
   matchFinishersLanded: 0,
   pickupToast: '',
+  survivalWave: 1,
   p1: {
     id: FIGHTERS[0].id,
     name: FIGHTERS[0].name,
@@ -167,6 +201,7 @@ function buildTournamentLadder(playerId: string, tournamentId: string): Tourname
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<FightingGameEngine | null>(null);
+  const rtcRef = useRef<WebRtcSessionManager | null>(null);
   const matchOutcomeRecordedRef = useRef(false);
 
   const [saveData, setSaveData] = useState<SaveData>(() => loadSaveData());
@@ -176,8 +211,9 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreenMode>('title');
   const screenRef = useRef<GameScreenMode>(screen);
   screenRef.current = screen;
-  const [playMode, setPlayMode] = useState<PlayMode>('arcade');
+  const [playMode, setPlayMode] = useState<PlayMode>('career');
   const [difficulty, setDifficulty] = useState<Difficulty>(() => loadSaveData().settings.difficulty);
+  const [customVsCpu, setCustomVsCpu] = useState(true);
   const [p1Id, setP1Id] = useState<string>(() => loadSaveData().settings.lastP1Id);
   const [p2Id, setP2Id] = useState<string>(() => loadSaveData().settings.lastP2Id);
   const [stageId, setStageId] = useState<StageId>(() => loadSaveData().settings.lastStageId);
@@ -188,9 +224,20 @@ export default function App() {
 
   const [tournamentStep, setTournamentStep] = useState(0);
   const [tournamentLadder, setTournamentLadder] = useState<TournamentBout[]>([]);
+  const [storyStageNumber, setStoryStageNumber] = useState<number | null>(null);
+  const [survivalWave, setSurvivalWave] = useState(1);
+
+  // Real-time WebRTC Multiplayer & Voice state
+  const [activeRoom, setActiveRoom] = useState<MatchRoomRecord | null>(null);
+  const [roomRole, setRoomRole] = useState<'host' | 'guest'>('host');
+  const [isOnlineMatch, setIsOnlineMatch] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
+  const [rtcState, setRtcState] = useState('');
 
   const [hud, setHud] = useState<BattleHudSnapshot>(INITIAL_HUD);
   const [showSplash, setShowSplash] = useState(true);
+  const [showStoryLadder, setShowStoryLadder] = useState(false);
+  const [showSocialHub, setShowSocialHub] = useState(false);
   const [showMoves, setShowMoves] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -224,8 +271,29 @@ export default function App() {
   const isOnline = useOnlineStatus();
   const isNativeAndroid = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
+  const syncCloudIfSignedIn = useCallback(
+    (prog: PlayerProgress, favFighterId: string) => {
+      if (!auth.currentUser) return;
+      syncPlayerToCloud(prog, favFighterId).catch(() => {});
+      ensurePublicProfile(prog, favFighterId).catch(() => {});
+    },
+    [],
+  );
+
   useEffect(() => {
-    return subscribeAuthState((u) => setAuthUser(u));
+    return subscribeAuthState((u) => {
+      setAuthUser(u);
+      if (u) {
+        loadCloudSave()
+          .then((cloud) => {
+            if (cloud) {
+              const merged = mergeCloudSave(saveDataRef.current, { progress: cloud });
+              setSaveData(merged);
+            }
+          })
+          .catch(() => {});
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -271,6 +339,7 @@ export default function App() {
       const latest = saveDataRef.current;
       engine.setScreenMode(screenRef.current);
       engine.setGraphicsQuality(latest.settings.graphicsQuality);
+      engine.setTargetFpsMode(latest.settings.targetFpsMode);
       engine.setStage(latest.settings.lastStageId);
       engine.setFighters(
         latest.settings.lastP1Id,
@@ -283,13 +352,15 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      rtcRef.current?.dispose();
+      rtcRef.current = null;
       localEngine?.dispose();
       engineRef.current = null;
       soundEngine.setMusicTrack('none');
     };
   }, []);
 
-  // Manage AdMob bottom banner visibility (shown on Menu/Select/MatchEnd, hidden during active combat)
+  // Manage AdMob bottom banner visibility
   useEffect(() => {
     const bannerAllowed =
       screen === 'title' || screen === 'select' || (screen === 'playing' && hud.isMatchOver);
@@ -341,6 +412,8 @@ export default function App() {
         throwsLanded: hud.matchThrowsLanded,
         countersLanded: hud.matchCountersLanded,
         finishersLanded: hud.matchFinishersLanded,
+        storyStageNumber: playMode === 'story' ? (storyStageNumber ?? undefined) : undefined,
+        survivalWaveReached: playMode === 'survival' ? survivalWave : undefined,
         tournamentGrandWin,
         tournamentRewardGold: tour.rewardGold,
         tournamentRewardGems: tour.rewardGems,
@@ -358,9 +431,12 @@ export default function App() {
       setStageCoinsThisMatch(outcome.stageCoins);
       setStageGemsThisMatch(outcome.stageGems);
 
-      if (auth.currentUser?.emailVerified) {
-        syncPlayerToCloud(outcome.next.progress, p1Id).catch(() => {});
+      if (isOnlineMatch && activeRoom && roomRole === 'host') {
+        const winUid = won ? activeRoom.hostUid : activeRoom.guestUid;
+        updateRoomStatus(activeRoom.roomId, 'finished', winUid).catch(() => {});
       }
+
+      syncCloudIfSignedIn(outcome.next.progress, p1Id);
     }
   }, [
     screen,
@@ -382,6 +458,12 @@ export default function App() {
     tournamentStep,
     tournamentId,
     tournamentLadder.length,
+    storyStageNumber,
+    survivalWave,
+    isOnlineMatch,
+    activeRoom,
+    roomRole,
+    syncCloudIfSignedIn,
   ]);
 
   useEffect(() => {
@@ -394,6 +476,8 @@ export default function App() {
       showWheel ||
       showLeaderboard ||
       showRewards ||
+      showStoryLadder ||
+      showSocialHub ||
       showSplash;
 
     const onKey = (e: KeyboardEvent) => {
@@ -405,8 +489,12 @@ export default function App() {
         e.preventDefault();
         soundEngine.unlock();
         soundEngine.playMenuConfirm();
-        setScreen('select');
-        engineRef.current?.setScreenMode('select');
+        if (playMode === 'story') {
+          setShowStoryLadder(true);
+        } else {
+          setScreen('select');
+          engineRef.current?.setScreenMode('select');
+        }
       } else if (
         screen === 'playing' &&
         e.code === 'KeyM' &&
@@ -414,7 +502,9 @@ export default function App() {
         !showRewards &&
         !showUpgrades &&
         !showWheel &&
-        !showLeaderboard
+        !showLeaderboard &&
+        !showStoryLadder &&
+        !showSocialHub
       ) {
         setShowMoves((prev) => {
           const next = !prev;
@@ -427,6 +517,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [
     screen,
+    playMode,
     showMoves,
     showSettings,
     showPrivacy,
@@ -435,6 +526,8 @@ export default function App() {
     showWheel,
     showLeaderboard,
     showRewards,
+    showStoryLadder,
+    showSocialHub,
     showSplash,
   ]);
 
@@ -451,6 +544,9 @@ export default function App() {
 
       if (partial.graphicsQuality !== undefined) {
         engineRef.current?.setGraphicsQuality(partial.graphicsQuality);
+      }
+      if (partial.targetFpsMode !== undefined) {
+        engineRef.current?.setTargetFpsMode(partial.targetFpsMode);
       }
       return next;
     });
@@ -469,6 +565,7 @@ export default function App() {
     soundEngine.setMusicVolume(fresh.settings.musicVolume);
     soundEngine.setVibrationEnabled(fresh.settings.vibration);
     engineRef.current?.setGraphicsQuality(fresh.settings.graphicsQuality);
+    engineRef.current?.setTargetFpsMode(fresh.settings.targetFpsMode);
     engineRef.current?.setStage(fresh.settings.lastStageId);
     engineRef.current?.setFighters(fresh.settings.lastP1Id, fresh.settings.lastP2Id, {}, {});
   };
@@ -541,7 +638,7 @@ export default function App() {
       p2Id,
       getEquippedCosmetics(p, id),
       getEquippedCosmetics(p, p2Id),
-      computeFighterCombatStats(p, id),
+      computeFighterCombatStats(p, id, playMode === 'ranked'),
     );
   };
 
@@ -556,7 +653,7 @@ export default function App() {
       id,
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, id),
-      computeFighterCombatStats(p, p1Id),
+      computeFighterCombatStats(p, p1Id, playMode === 'ranked'),
     );
   };
 
@@ -617,6 +714,14 @@ export default function App() {
     return startingWithRage;
   };
 
+  const teardownOnlineSession = () => {
+    rtcRef.current?.dispose();
+    rtcRef.current = null;
+    setIsOnlineMatch(false);
+    setVoiceActive(false);
+    setRtcState('');
+  };
+
   const resetMatchUiCounters = () => {
     matchOutcomeRecordedRef.current = false;
     setEarnedCoinsThisMatch(0);
@@ -633,17 +738,67 @@ export default function App() {
     setScreen('playing');
     setShowMoves(false);
     setShowSettings(false);
+    setShowStoryLadder(false);
+    setShowSocialHub(false);
   };
 
   const handleStartFight = () => {
     soundEngine.unlock();
     soundEngine.playMenuConfirm();
+    teardownOnlineSession();
 
     const startingWithRage = consumeRageBoostIfActive();
     resetMatchUiCounters();
 
     const p = saveDataRef.current.progress;
-    const p1Mods = computeFighterCombatStats(p, p1Id);
+    const fairPlay = playMode === 'ranked';
+    const p1Mods = computeFighterCombatStats(p, p1Id, fairPlay);
+
+    if (playMode === 'story') {
+      const stageDef = STORY_STAGES_100[Math.min(99, p.storyStageCleared)];
+      setStoryStageNumber(stageDef.stageNumber);
+      setP2Id(stageDef.opponentId);
+      setStageId(stageDef.stageId);
+      engineRef.current?.startMatch(
+        'story',
+        difficulty,
+        p1Id,
+        stageDef.opponentId,
+        stageDef.stageId,
+        startingWithRage,
+        getEquippedCosmetics(p, p1Id),
+        {},
+        p1Mods,
+        undefined,
+        {
+          overrideTimerSeconds: stageDef.timerSeconds,
+          aiAggressionScale: stageDef.aiAggression,
+          matchSubtitle: stageDef.name,
+        },
+      );
+      return;
+    }
+
+    if (playMode === 'survival') {
+      setStoryStageNumber(null);
+      setSurvivalWave(1);
+      engineRef.current?.startMatch(
+        'survival',
+        difficulty,
+        p1Id,
+        p2Id,
+        stageId,
+        startingWithRage,
+        getEquippedCosmetics(p, p1Id),
+        getEquippedCosmetics(p, p2Id),
+        p1Mods,
+        undefined,
+        { survivalWave: 1, matchSubtitle: 'ENDLESS SURVIVAL · WAVE 1' },
+      );
+      return;
+    }
+
+    setStoryStageNumber(null);
 
     if (playMode === 'tournament') {
       const ladder = buildTournamentLadder(p1Id, tournamentId);
@@ -676,6 +831,79 @@ export default function App() {
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, p2Id),
       p1Mods,
+      undefined,
+      {
+        customVsCpu: playMode === 'custom' ? customVsCpu : true,
+        matchSubtitle: fairPlay ? 'RANKED FAIR-PLAY MATCH' : undefined,
+      },
+    );
+  };
+
+  const handleStartStoryStage = (stageDef: StoryStageDef) => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    teardownOnlineSession();
+    setPlayMode('story');
+    setStoryStageNumber(stageDef.stageNumber);
+    setP2Id(stageDef.opponentId);
+    setStageId(stageDef.stageId);
+    resetMatchUiCounters();
+
+    const p = saveDataRef.current.progress;
+    engineRef.current?.startMatch(
+      'story',
+      difficulty,
+      p1Id,
+      stageDef.opponentId,
+      stageDef.stageId,
+      false,
+      getEquippedCosmetics(p, p1Id),
+      {},
+      computeFighterCombatStats(p, p1Id, false),
+      undefined,
+      {
+        overrideTimerSeconds: stageDef.timerSeconds,
+        aiAggressionScale: stageDef.aiAggression,
+        matchSubtitle: `STAGE ${stageDef.stageNumber}/100 · ${stageDef.name}`,
+      },
+    );
+  };
+
+  const handleNextStoryStage = () => {
+    if (!storyStageNumber || storyStageNumber >= 100) return;
+    const nextDef = STORY_STAGES_100[storyStageNumber];
+    if (nextDef) {
+      handleStartStoryStage(nextDef);
+    }
+  };
+
+  const handleNextSurvivalWave = () => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    matchOutcomeRecordedRef.current = false;
+    setEarnedCoinsThisMatch(0);
+    setEarnedGemsThisMatch(0);
+    setEarnedPointsThisMatch(0);
+    setEarnedXpThisMatch(0);
+    setLevelsGainedThisMatch(0);
+    setLevelUpGoldThisMatch(0);
+    setDoubleRewardClaimed(false);
+
+    const nextWave = survivalWave + 1;
+    setSurvivalWave(nextWave);
+    const rivals = FIGHTERS.filter((f) => f.id !== p1Id);
+    const nextOpp = rivals[(nextWave * 7) % rivals.length] || FIGHTERS[1];
+    const nextArena = STAGES[(nextWave * 3) % STAGES.length] || STAGES[0];
+    setP2Id(nextOpp.id);
+    setStageId(nextArena.id);
+
+    const p = saveDataRef.current.progress;
+    engineRef.current?.advanceSurvivalWave(
+      nextOpp.id,
+      nextArena.id,
+      nextWave,
+      computeFighterCombatStats(p, p1Id, false),
+      getEquippedCosmetics(p, p1Id),
     );
   };
 
@@ -700,11 +928,93 @@ export default function App() {
       false,
       getEquippedCosmetics(p, p1Id),
       getEquippedCosmetics(p, bout.fighterId),
-      computeFighterCombatStats(p, p1Id),
+      computeFighterCombatStats(p, p1Id, false),
     );
   };
 
+  const handleLaunchRoomMatch = (room: MatchRoomRecord, role: 'host' | 'guest') => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    teardownOnlineSession();
+
+    const rtc = new WebRtcSessionManager(room.roomId, role, {
+      onStateFrame: (frame) => {
+        if (role === 'guest') {
+          engineRef.current?.applyNetFrame(frame);
+        }
+      },
+      onGuestInput: (pkt) => {
+        if (role === 'host') {
+          if (pkt.type === 'move') {
+            engineRef.current?.applyRemoteMoveState(pkt.moveX, pkt.crouch, pkt.guard);
+          } else if (pkt.type === 'action') {
+            engineRef.current?.triggerTouchAction(
+              2,
+              pkt.action as Parameters<FightingGameEngine['triggerTouchAction']>[1],
+            );
+          }
+        }
+      },
+      onConnectionState: (state) => setRtcState(state),
+      onVoiceStatus: (active) => setVoiceActive(active),
+    });
+
+    rtcRef.current = rtc;
+    void rtc.connect();
+    void updateRoomStatus(room.roomId, 'playing');
+
+    setRoomRole(role);
+    setIsOnlineMatch(true);
+    setPlayMode('ranked');
+    setStoryStageNumber(null);
+
+    const hostFighter = room.hostFighterId || p1Id;
+    const guestFighter = room.guestFighterId || p2Id;
+    const localId = role === 'host' ? hostFighter : guestFighter;
+    const remoteId = role === 'host' ? guestFighter : hostFighter;
+    setP1Id(localId);
+    setP2Id(remoteId);
+    setStageId(room.stageId);
+    resetMatchUiCounters();
+
+    const p = saveDataRef.current.progress;
+    engineRef.current?.startMatch(
+      'ranked',
+      'normal',
+      hostFighter,
+      guestFighter,
+      room.stageId,
+      false,
+      getEquippedCosmetics(p, hostFighter),
+      {},
+      computeFighterCombatStats(p, hostFighter, true),
+      computeFighterCombatStats(p, guestFighter, true),
+      {
+        customVsCpu: false,
+        onlineRole: role,
+        matchSubtitle:
+          room.matchFormat === 'teamBattle'
+            ? `LIVE ONLINE ${room.teamSize}v${room.teamSize} TEAM`
+            : 'LIVE ONLINE FAIR-PLAY DUEL',
+        onOnlineStateSync: (frame) => rtc.sendFrame(frame),
+        onGuestInputSync: (pkt) => rtc.sendGuestInput(pkt),
+      },
+    );
+  };
+
+  const handleToggleVoiceChat = () => {
+    if (!rtcRef.current) return;
+    void rtcRef.current.toggleVoiceChat().then((active) => setVoiceActive(active));
+  };
+
   const handleRematch = () => {
+    if (playMode === 'story' && storyStageNumber) {
+      const def = STORY_STAGES_100[storyStageNumber - 1];
+      if (def) {
+        handleStartStoryStage(def);
+        return;
+      }
+    }
     if (
       playMode === 'tournament' &&
       !(hud.winnerSide === 1 && tournamentStep === tournamentTotalSteps - 1) &&
@@ -724,7 +1034,7 @@ export default function App() {
         false,
         getEquippedCosmetics(p, p1Id),
         getEquippedCosmetics(p, bout.fighterId),
-        computeFighterCombatStats(p, p1Id),
+        computeFighterCombatStats(p, p1Id, false),
       );
       return;
     }
@@ -733,6 +1043,7 @@ export default function App() {
 
   const handleBackToTitle = () => {
     soundEngine.playMenuMove();
+    teardownOnlineSession();
     setScreen('title');
     setShowMoves(false);
     setShowSettings(false);
@@ -741,6 +1052,7 @@ export default function App() {
 
   const handleGoToSelect = () => {
     soundEngine.playMenuMove();
+    teardownOnlineSession();
     setScreen('select');
     setShowMoves(false);
     setShowSettings(false);
@@ -759,8 +1071,9 @@ export default function App() {
         p2Id,
         getEquippedCosmetics(res.next.progress, fighterId),
         getEquippedCosmetics(res.next.progress, p2Id),
-        computeFighterCombatStats(res.next.progress, fighterId),
+        computeFighterCombatStats(res.next.progress, fighterId, playMode === 'ranked'),
       );
+      syncCloudIfSignedIn(res.next.progress, fighterId);
     }
   };
 
@@ -769,6 +1082,7 @@ export default function App() {
     if (res.success) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -778,6 +1092,7 @@ export default function App() {
       soundEngine.playPurchase();
       setSaveData(res.next);
       handleSelectStage(targetStageId);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -787,6 +1102,7 @@ export default function App() {
       soundEngine.playPurchase();
       setSaveData(res.next);
       handleSelectTournament(targetTourId);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -795,6 +1111,7 @@ export default function App() {
     if (res.success) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -812,8 +1129,25 @@ export default function App() {
         p2Id,
         getEquippedCosmetics(res.next.progress, p1Id),
         getEquippedCosmetics(res.next.progress, p2Id),
-        computeFighterCombatStats(res.next.progress, p1Id),
+        computeFighterCombatStats(res.next.progress, p1Id, playMode === 'ranked'),
       );
+      syncCloudIfSignedIn(res.next.progress, p1Id);
+    }
+  };
+
+  const handleUnlockSkillNode = (fighterId: string, nodeId: string) => {
+    const res = unlockSkillNode(saveDataRef.current, fighterId, nodeId);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      engineRef.current?.setFighters(
+        p1Id,
+        p2Id,
+        getEquippedCosmetics(res.next.progress, p1Id),
+        getEquippedCosmetics(res.next.progress, p2Id),
+        computeFighterCombatStats(res.next.progress, p1Id, playMode === 'ranked'),
+      );
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -822,6 +1156,7 @@ export default function App() {
     if (res.prize) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
     return {
       sliceIndex: res.sliceIndex,
@@ -839,7 +1174,7 @@ export default function App() {
       p2Id,
       getEquippedCosmetics(next.progress, p1Id),
       getEquippedCosmetics(next.progress, p2Id),
-      computeFighterCombatStats(next.progress, p1Id),
+      computeFighterCombatStats(next.progress, p1Id, playMode === 'ranked'),
     );
   };
 
@@ -848,6 +1183,7 @@ export default function App() {
     if (res.claimedStep) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -856,6 +1192,34 @@ export default function App() {
     if (res.claimed) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
+    }
+  };
+
+  const handleClaimWeeklyMission = (id: string) => {
+    const res = claimWeeklyMission(saveDataRef.current, id);
+    if (res.claimed) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
+    }
+  };
+
+  const handleUnlockBattlePassPremium = () => {
+    const res = unlockBattlePassPremium(saveDataRef.current);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
+    }
+  };
+
+  const handleClaimBattlePassTier = (tier: number, track: 'free' | 'paid') => {
+    const res = claimBattlePassTier(saveDataRef.current, tier, track);
+    if (res.success) {
+      soundEngine.playPurchase();
+      setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -864,6 +1228,7 @@ export default function App() {
     if (res.claimed) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -872,6 +1237,7 @@ export default function App() {
     if (res.claimed) {
       soundEngine.playPurchase();
       setSaveData(res.next);
+      syncCloudIfSignedIn(res.next.progress, p1Id);
     }
   };
 
@@ -888,12 +1254,17 @@ export default function App() {
     setSaveData(next);
   };
 
+  const handleApplyCloudMerge = (cloud: Partial<PlayerProgress>) => {
+    const merged = mergeCloudSave(saveDataRef.current, { progress: cloud });
+    setSaveData(merged);
+  };
+
   const showTouchControls =
     saveData.settings.touchControlsMode === 'always' ||
     (saveData.settings.touchControlsMode === 'auto' && isTouchDevice);
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-[#07080d]">
+    <main className="relative w-screen h-[100dvh] overflow-hidden overflow-x-hidden bg-[#07080d]">
       {/* Isolated empty WebGL mount container */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 
@@ -922,12 +1293,23 @@ export default function App() {
       {screen === 'title' && (
         <TitleScreen
           playMode={playMode}
+          authUser={authUser}
           onSelectMode={(m) => {
             soundEngine.unlock();
             soundEngine.playMenuMove();
             setPlayMode(m);
           }}
           onEnterSelect={handleEnterSelect}
+          onOpenStoryLadder={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowStoryLadder(true);
+          }}
+          onOpenSocialHub={() => {
+            soundEngine.unlock();
+            soundEngine.playMenuConfirm();
+            setShowSocialHub(true);
+          }}
           onOpenStore={() => {
             soundEngine.unlock();
             soundEngine.playMenuConfirm();
@@ -990,6 +1372,8 @@ export default function App() {
               setDifficulty(d);
               updateSettings({ difficulty: d });
             }}
+            customVsCpu={customVsCpu}
+            onToggleCustomVsCpu={setCustomVsCpu}
             p1Id={p1Id}
             p2Id={p2Id}
             stageId={stageId}
@@ -1011,6 +1395,16 @@ export default function App() {
               soundEngine.unlock();
               soundEngine.playMenuConfirm();
               setShowUpgrades(true);
+            }}
+            onOpenStoryLadder={() => {
+              soundEngine.unlock();
+              soundEngine.playMenuConfirm();
+              setShowStoryLadder(true);
+            }}
+            onOpenSocialHub={() => {
+              soundEngine.unlock();
+              soundEngine.playMenuConfirm();
+              setShowSocialHub(true);
             }}
             onBack={handleBackToTitle}
             onStartFight={handleStartFight}
@@ -1038,9 +1432,14 @@ export default function App() {
             stageGemsThisMatch={stageGemsThisMatch}
             tournamentStep={tournamentStep}
             tournamentTotalSteps={tournamentTotalSteps}
+            storyStageNumber={storyStageNumber}
+            survivalWave={survivalWave}
+            isOnlineMatch={isOnlineMatch}
+            voiceActive={voiceActive}
             doubleRewardClaimed={doubleRewardClaimed}
             onTogglePad={() => setShowPad((p) => !p)}
             onToggleMute={() => updateSettings({ muted: !saveData.settings.muted })}
+            onToggleVoiceChat={handleToggleVoiceChat}
             onTogglePause={() => engineRef.current?.setPaused(!hud.paused)}
             onOpenMoves={() => {
               setShowMoves(true);
@@ -1052,6 +1451,8 @@ export default function App() {
             }}
             onRematch={handleRematch}
             onNextTournamentMatch={handleNextTournamentMatch}
+            onNextStoryStage={handleNextStoryStage}
+            onNextSurvivalWave={handleNextSurvivalWave}
             onDoubleRewardAd={handleDoubleRewardAd}
             onCharacterSelect={handleGoToSelect}
             onQuitTitle={handleBackToTitle}
@@ -1062,6 +1463,36 @@ export default function App() {
             onTouchAction={(act) => engineRef.current?.triggerTouchAction(1, act)}
           />
         )}
+
+        {showStoryLadder && (
+          <StageLadderModal
+            progress={saveData.progress}
+            onStartStoryStage={handleStartStoryStage}
+            onClose={() => setShowStoryLadder(false)}
+          />
+        )}
+
+        {showSocialHub && (
+          <SocialMultiplayerModal
+            authUser={authUser}
+            progress={saveData.progress}
+            favoriteFighterId={p1Id}
+            selectedStageId={stageId}
+            activeRoom={activeRoom}
+            voiceActive={voiceActive}
+            rtcState={rtcState}
+            onSetActiveRoom={(room, role) => {
+              setActiveRoom(room);
+              setRoomRole(role);
+            }}
+            onLaunchRoomMatch={handleLaunchRoomMatch}
+            onToggleVoiceChat={handleToggleVoiceChat}
+            onApplyCloudMerge={handleApplyCloudMerge}
+            onUpdatePlayerHandle={handleUpdatePlayerHandle}
+            onClose={() => setShowSocialHub(false)}
+          />
+        )}
+
         {showStore && (
           <StoreModal
             progress={saveData.progress}
@@ -1084,6 +1515,7 @@ export default function App() {
             activeFighterId={p1Id}
             onSelectActiveFighter={handleSelectP1}
             onUpgradeStat={handleUpgradeStat}
+            onUnlockSkillNode={handleUnlockSkillNode}
             onClose={() => setShowUpgrades(false)}
           />
         )}
@@ -1111,6 +1543,9 @@ export default function App() {
             progress={saveData.progress}
             onClaimDaily={handleClaimDaily}
             onClaimMission={handleClaimMission}
+            onClaimWeeklyMission={handleClaimWeeklyMission}
+            onUnlockBattlePassPremium={handleUnlockBattlePassPremium}
+            onClaimBattlePassTier={handleClaimBattlePassTier}
             onClaimEventTier={handleClaimEventTier}
             onClaimAchievement={handleClaimAchievement}
             onClose={() => setShowRewards(false)}

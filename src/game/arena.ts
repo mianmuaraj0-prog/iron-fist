@@ -80,6 +80,10 @@ export function buildArena(
     neoncity: 0x080614,
     dojo: 0x160f0b,
     stadium: 0x092417,
+    mountain: 0x1e293b,
+    snow: 0x94a3b8,
+    underground: 0x0f0f12,
+    futuristic: 0x07061a,
   };
 
   const outerGround = new THREE.Mesh(
@@ -119,7 +123,12 @@ export function buildArena(
   group.add(platform);
 
   const reflectiveFloor =
-    stage.id === 'neoncity' || stage.id === 'dojo' || stage.id === 'arena' || stage.id === 'rooftop';
+    stage.id === 'neoncity' ||
+    stage.id === 'dojo' ||
+    stage.id === 'arena' ||
+    stage.id === 'rooftop' ||
+    stage.id === 'snow' ||
+    stage.id === 'futuristic';
   const reflectiveOpacity = stage.id === 'neoncity' ? 0.76 : 0.85;
 
   let floorReflector: Reflector | null = null;
@@ -611,6 +620,56 @@ export function buildArena(
     flickerLights.push(dojoPt);
   }
 
+  if (stage.id === 'mountain' || stage.id === 'snow') {
+    const isSnow = stage.id === 'snow';
+    const rockMat = trackMat(new THREE.MeshStandardMaterial({ color: isSnow ? 0x64748b : 0x334155, roughness: 0.85 }));
+    const capMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.42, metalness: 0.1 }));
+    [[-16, 18, -28], [-6, 22, -36], [8, 24, -34], [18, 17, -26]].forEach(([px, ph, pz]) => {
+      const peak = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(7.5, ph, 7)), rockMat);
+      peak.position.set(px, ph * 0.42 - 2, pz);
+      group.add(peak);
+      const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(3.4, ph * 0.42, 7)), capMat);
+      cap.position.set(px, ph * 0.72 - 2, pz);
+      group.add(cap);
+    });
+    const glacialPt = new THREE.PointLight(isSnow ? 0x7dd3fc : 0x93c5fd, 4.2, 26, 1.2);
+    glacialPt.position.set(0, 7.5, -6);
+    group.add(glacialPt);
+    flickerLights.push(glacialPt);
+  } else if (stage.id === 'underground') {
+    const concreteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.82, metalness: 0.2 }));
+    const cageGlowMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 1.8 }));
+    [-8.5, -3.5, 3.5, 8.5].forEach((px) => {
+      const col = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 8.5, 0.95)), concreteMat);
+      col.position.set(px, 4.25, -8.5);
+      group.add(col);
+    });
+    const beamBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(20, 0.35, 0.45)), cageGlowMat);
+    beamBar.position.set(0, 7.4, -8.4);
+    group.add(beamBar);
+    const vaultPt = new THREE.PointLight(0xf59e0b, 4.5, 22, 1.3);
+    vaultPt.position.set(0, 6.5, -4);
+    group.add(vaultPt);
+    flickerLights.push(vaultPt);
+  } else if (stage.id === 'futuristic') {
+    const holoMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0xa855f7, emissiveIntensity: 2.2, roughness: 0.2 }));
+    const cyanHolo = trackMat(new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 2.1, roughness: 0.2 }));
+    const orbRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(9.2, 0.16, 10, 42)), holoMat);
+    orbRing.position.set(0, 6.2, -10.5);
+    group.add(orbRing);
+    spinningProps.push(orbRing);
+    [-6.5, 6.5].forEach((hx) => {
+      const pylon = new THREE.Mesh(trackGeo(new THREE.OctahedronGeometry(0.9, 0)), cyanHolo);
+      pylon.position.set(hx, 3.4, -7.2);
+      group.add(pylon);
+      spinningProps.push(pylon);
+    });
+    const holoPt = new THREE.PointLight(0xc084fc, 4.6, 24, 1.3);
+    holoPt.position.set(0, 6.2, -6);
+    group.add(holoPt);
+    flickerLights.push(holoPt);
+  }
+
   // Stage-matched Instanced Atmospheric Particles
   const particleCount = isSoftwareGl ? 20 : 40;
   const isRain = stage.id === 'neoncity';
@@ -626,6 +685,10 @@ export function buildArena(
     neoncity: 0x22d3ee,
     dojo: 0xfde68a,
     stadium: 0xfacc15,
+    mountain: 0xe0f2fe,
+    snow: 0xffffff,
+    underground: 0xf59e0b,
+    futuristic: 0xc084fc,
   };
   const petalMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -649,7 +712,7 @@ export function buildArena(
   const dummy = new THREE.Object3D();
   group.add(petals);
 
-  const risingParticles = stage.id === 'rooftop' || stage.id === 'industrial';
+  const risingParticles = stage.id === 'rooftop' || stage.id === 'industrial' || stage.id === 'futuristic';
 
   const update = (dt: number, elapsed: number) => {
     for (let i = 0; i < particleCount; i++) {

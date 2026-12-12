@@ -82,6 +82,34 @@ const STAGE_MUSIC_PROFILES: Record<StageId, StageMusicProfile> = {
     leadWave: 'square',
     bassCutoff: 780,
   },
+  mountain: {
+    stepMs: 118,
+    bassRoots: [65.41, 73.42, 65.41, 82.41],
+    motif: [261.63, 329.63, 392, 0, 523.25, 493.88, 392, 0, 329.63, 293.66, 261.63, 0, 329.63, 392, 440, 392],
+    leadWave: 'triangle',
+    bassCutoff: 560,
+  },
+  snow: {
+    stepMs: 114,
+    bassRoots: [77.78, 87.31, 98.0, 87.31],
+    motif: [311.13, 0, 466.16, 587.33, 698.46, 0, 622.25, 466.16, 392, 0, 466.16, 523.25, 392, 0, 311.13, 392],
+    leadWave: 'triangle',
+    bassCutoff: 620,
+  },
+  underground: {
+    stepMs: 106,
+    bassRoots: [55.0, 55.0, 61.74, 49.0],
+    motif: [220, 0, 261.63, 220, 293.66, 0, 329.63, 293.66, 261.63, 0, 220, 196, 220, 0, 246.94, 261.63],
+    leadWave: 'sawtooth',
+    bassCutoff: 840,
+  },
+  futuristic: {
+    stepMs: 102,
+    bassRoots: [92.5, 92.5, 110.0, 82.41],
+    motif: [369.99, 554.37, 739.99, 0, 659.25, 554.37, 493.88, 0, 369.99, 493.88, 554.37, 0, 739.99, 659.25, 554.37, 440],
+    leadWave: 'square',
+    bassCutoff: 880,
+  },
 };
 
 class ArcadeSoundEngine {

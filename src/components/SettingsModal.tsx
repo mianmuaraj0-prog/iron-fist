@@ -12,6 +12,7 @@ import {
   GameSettings,
   GraphicsQuality,
   PlayerProgress,
+  TargetFpsMode,
   TouchControlsMode,
   computeTournamentRank,
 } from '../game/storage';
@@ -169,6 +170,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }`}
                   >
                     {q}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="text-xs text-stone-300 mb-2">
+                Frame Rate Target (60 FPS Minimum · 120 FPS ProMotion / High-Refresh)
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    ['60', '60 FPS (Battery Saver)'],
+                    ['120', '120 FPS (Ultra Smooth)'],
+                  ] as Array<[TargetFpsMode, string]>
+                ).map(([fpsMode, label]) => (
+                  <button
+                    key={fpsMode}
+                    type="button"
+                    onClick={() => onUpdateSettings({ targetFpsMode: fpsMode })}
+                    className={`min-h-[42px] rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      settings.targetFpsMode === fpsMode
+                        ? 'bg-cyan-400 text-stone-950'
+                        : 'bg-white/8 text-stone-300 hover:bg-white/15'
+                    }`}
+                  >
+                    {label}
                   </button>
                 ))}
               </div>

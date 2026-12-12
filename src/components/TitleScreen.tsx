@@ -3,22 +3,28 @@ import {
   Activity,
   Award,
   BookOpen,
+  Briefcase,
   ChevronRight,
+  Compass,
+  Crown,
   Download,
+  Flame,
   Gift,
   Globe,
   RotateCw,
   Settings,
+  Shield,
   ShieldCheck,
   ShoppingBag,
-  Swords,
+  Sliders,
   Target,
   Trophy,
   Users,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { PlayMode } from '../game/engine';
+import type { PlayMode } from '../game/engine';
+import type { AuthUserInfo } from '../game/leaderboard';
 import {
   PlayerProgress,
   canClaimDailyReward,
@@ -30,8 +36,11 @@ import {
 
 interface TitleScreenProps {
   playMode: PlayMode;
+  authUser: AuthUserInfo | null;
   onSelectMode: (mode: PlayMode) => void;
   onEnterSelect: () => void;
+  onOpenStoryLadder: () => void;
+  onOpenSocialHub: () => void;
   onOpenStore: () => void;
   onOpenUpgrades: () => void;
   onOpenWheel: () => void;
@@ -55,36 +64,22 @@ const MODE_OPTIONS: Array<{
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  {
-    id: 'tournament',
-    label: 'Tournament',
-    desc: 'World Championship Cups',
-    icon: Trophy,
-  },
-  {
-    id: 'arcade',
-    label: '1P Arcade',
-    desc: 'Single Bout vs Adaptive CPU',
-    icon: Swords,
-  },
-  {
-    id: 'versus',
-    label: '2P Versus',
-    desc: 'Local Keyboard Duel',
-    icon: Users,
-  },
-  {
-    id: 'practice',
-    label: 'Practice',
-    desc: 'Combo Lab & Auto-Heal',
-    icon: Target,
-  },
+  { id: 'story', label: 'Story Saga', desc: '100 Stages · 180s -> 30s', icon: Compass },
+  { id: 'career', label: 'Career', desc: 'Pro Bout & Rank Climb', icon: Briefcase },
+  { id: 'tournament', label: 'Tournament', desc: 'Global Championship Cups', icon: Trophy },
+  { id: 'survival', label: 'Survival', desc: 'Endless Waves + HP Carry', icon: Flame },
+  { id: 'ranked', label: 'Ranked', desc: 'Fair-Play Normalized MMR', icon: Shield },
+  { id: 'custom', label: 'Custom', desc: '1v1 CPU, 2P or Online', icon: Sliders },
+  { id: 'training', label: 'Training', desc: 'Practice Lab & Auto-Heal', icon: Target },
 ];
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   playMode,
+  authUser,
   onSelectMode,
   onEnterSelect,
+  onOpenStoryLadder,
+  onOpenSocialHub,
   onOpenStore,
   onOpenUpgrades,
   onOpenWheel,
@@ -110,16 +105,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div
-      className={`absolute inset-0 z-10 flex flex-col justify-between p-4 sm:p-8 md:p-10 overflow-y-auto pointer-events-none bg-gradient-to-r from-[#06070c]/86 via-[#06070c]/36 to-transparent ${
+      className={`absolute inset-0 z-10 flex flex-col justify-between p-3.5 sm:p-6 md:p-8 overflow-y-auto overflow-x-hidden pointer-events-none bg-gradient-to-r from-[#06070c]/88 via-[#06070c]/42 to-transparent ${
         isNativeAndroid ? 'pb-16 sm:pb-20' : ''
       }`}
     >
-      {/* Top Header: Emblem + Utility Bar */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="pointer-events-auto">
+      {/* Top Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="pointer-events-auto min-w-0 max-w-full">
           <svg
             viewBox="0 0 560 132"
-            className="w-[240px] sm:w-[390px] md:w-[490px] h-auto drop-shadow-[0_12px_32px_rgba(0,0,0,0.9)]"
+            className="w-[220px] sm:w-[360px] md:w-[440px] h-auto drop-shadow-[0_12px_32px_rgba(0,0,0,0.9)]"
             role="img"
             aria-label="Iron Fist III"
           >
@@ -138,7 +133,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </defs>
             <polygon
               points="14,16 544,16 524,98 0,98"
-              fill="rgba(8,10,16,0.9)"
+              fill="rgba(8,10,16,0.92)"
               stroke="rgba(245,158,11,0.65)"
               strokeWidth="2"
             />
@@ -168,21 +163,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </text>
           </svg>
 
-          {/* Player Rank, Level XP Bar, Gold, Gems & Points */}
-          <div className="mt-2 ml-1 max-w-lg bg-[#0b0e17]/88 border border-white/12 rounded-lg px-3.5 py-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+          {/* Player Rank, XP, ID, Currencies */}
+          <div className="mt-2 max-w-xl bg-[#0b0e17]/90 border border-white/12 rounded-lg px-3.5 py-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-display font-bold">
                 LV.{progress.level}
               </span>
-              <span className="text-amber-300 font-display uppercase tracking-[0.14em]">
+              <span className="text-amber-300 font-display uppercase tracking-[0.12em]">
                 {rank}
               </span>
-              <span className="text-stone-600">·</span>
-              <span className="font-mono-num text-amber-200">{progress.coins} Gold</span>
-              <span className="text-stone-600">·</span>
+              <span className="font-mono-num text-stone-400 text-[11px]">{progress.playerId}</span>
+              <span className="font-mono-num text-amber-200">{progress.coins}G</span>
               <span className="font-mono-num text-cyan-300">{progress.gems} Gems</span>
-              <span className="text-stone-600">·</span>
-              <span className="font-mono-num text-sky-300">{progress.points} Pts</span>
+              <span className="font-mono-num text-emerald-300">{progress.rankedMmr} MMR</span>
             </div>
             <div className="mt-1.5 flex items-center gap-2">
               <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
@@ -192,19 +185,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 />
               </div>
               <span className="text-[10px] font-mono-num text-stone-400">
-                {progress.xp}/{nextXp} XP
+                {progress.xp}/{nextXp} XP · Story {progress.storyStageCleared}/100
               </span>
             </div>
           </div>
         </div>
 
         {/* Top Utility Toolbar */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
           {canInstallPwa && (
             <button
               type="button"
               onClick={onInstallPwa}
-              className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-sky-500 hover:bg-sky-400 text-stone-950 transition-colors text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-sky-500 hover:bg-sky-400 text-stone-950 text-xs font-bold whitespace-nowrap cursor-pointer"
             >
               <Download className="w-4 h-4" />
               <span>Install</span>
@@ -212,8 +205,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           )}
           <button
             type="button"
+            onClick={onOpenSocialHub}
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-sky-500/20 border border-sky-400/60 text-sky-200 hover:text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-sky-400" />
+            <span>{authUser ? 'Multiplayer Hub' : 'Online & Login'}</span>
+          </button>
+          <button
+            type="button"
             onClick={onOpenStore}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-gradient-to-r from-amber-500/25 to-orange-500/20 border border-amber-400/60 text-amber-200 hover:text-white transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-amber-500/20 border border-amber-400/60 text-amber-200 hover:text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <ShoppingBag className="w-4 h-4 text-amber-400" />
             <span>Store</span>
@@ -221,18 +222,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onOpenUpgrades}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-cyan-400/45 text-cyan-200 hover:text-white transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-[#0e1018]/90 border border-cyan-400/45 text-cyan-200 hover:text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Activity className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Upgrades</span>
+            <span className="hidden sm:inline">Skills &amp; Dojo</span>
           </button>
           <button
             type="button"
             onClick={onOpenWheel}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-emerald-400/45 text-emerald-200 hover:text-white transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-[#0e1018]/90 border border-emerald-400/45 text-emerald-200 hover:text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <RotateCw className="w-4 h-4 text-emerald-400" />
-            <span className="hidden sm:inline">Lucky Spin</span>
+            <span className="hidden md:inline">Spin</span>
             {(freeSpinReady || progress.spinTickets > 0) && (
               <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-[10px] font-bold text-stone-950 leading-none">
                 {freeSpinReady ? 'FREE' : progress.spinTickets}
@@ -242,18 +243,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-sky-400/45 text-sky-200 hover:text-white transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Rankings"
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-[#0e1018]/90 border border-sky-400/45 text-sky-200 hover:text-white text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Globe className="w-4 h-4 text-sky-400" />
-            <span className="hidden sm:inline">Rankings</span>
+            <span className="hidden lg:inline">Rankings</span>
           </button>
           <button
             type="button"
             onClick={onOpenRewards}
-            className="relative min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:text-white hover:border-amber-400/60 transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:border-amber-400/60 text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Gift className="w-4 h-4 text-amber-400" />
-            <span className="hidden md:inline">Events &amp; Daily</span>
+            <span className="hidden sm:inline">Battle Pass</span>
             {rewardNotifyCount > 0 && (
               <span className="px-1.5 py-0.5 rounded bg-rose-500 text-[10px] font-bold text-white leading-none">
                 {rewardNotifyCount}
@@ -264,7 +266,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             type="button"
             onClick={onOpenMoves}
             aria-label="Move List"
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:text-white hover:border-amber-400/60 transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:border-amber-400/60 cursor-pointer"
           >
             <BookOpen className="w-4 h-4 text-amber-400" />
           </button>
@@ -272,7 +274,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             type="button"
             onClick={onOpenSettings}
             aria-label="Settings"
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:text-white hover:border-amber-400/60 transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:border-amber-400/60 cursor-pointer"
           >
             <Settings className="w-4 h-4 text-amber-400" />
           </button>
@@ -280,7 +282,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Unmute audio' : 'Mute audio'}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:text-white hover:border-amber-400/60 transition-colors text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md bg-[#0e1018]/90 border border-white/15 text-stone-200 hover:border-amber-400/60 cursor-pointer"
           >
             {muted ? (
               <VolumeX className="w-4 h-4 text-rose-400" />
@@ -291,12 +293,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
       </div>
 
-      {/* Bottom-Left Menu Cluster */}
-      <div className="flex flex-col items-start gap-3.5 max-w-3xl mt-4">
+      {/* Bottom Mode Grid & CTAs */}
+      <div className="flex flex-col items-start gap-3 max-w-5xl mt-4">
         <div
           role="tablist"
           aria-label="Game Mode"
-          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full"
+          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 w-full"
         >
           {MODE_OPTIONS.map((mode) => {
             const Icon = mode.icon;
@@ -308,21 +310,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectMode(mode.id)}
-                className={`flex flex-col items-start gap-1 p-3 rounded-lg border text-left transition-all cursor-pointer ${
+                className={`min-h-[68px] flex flex-col items-start justify-center gap-0.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-br from-amber-500/22 to-red-600/22 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+                    ? 'bg-gradient-to-br from-amber-500/24 to-red-600/24 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0c0e16]/92 border-white/12 hover:border-white/30'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <Icon
-                    className={`w-4 h-4 ${active ? 'text-amber-400' : 'text-stone-400'}`}
-                  />
-                  <span className="font-display font-bold text-sm text-white tracking-wide">
+                <div className="flex items-center gap-1.5">
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-400' : 'text-stone-400'}`} />
+                  <span className="font-display font-bold text-xs sm:text-sm text-white whitespace-nowrap">
                     {mode.label}
                   </span>
                 </div>
-                <span className="text-[11px] text-stone-400">{mode.desc}</span>
+                <span className="text-[10px] text-stone-400 leading-tight">{mode.desc}</span>
               </button>
             );
           })}
@@ -331,29 +331,46 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <div className="pointer-events-auto flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={onEnterSelect}
-            className="group min-h-[48px] inline-flex items-center gap-3 px-7 py-3 rounded-md bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-display font-bold text-base sm:text-lg tracking-wider uppercase shadow-[0_12px_32px_rgba(220,38,38,0.45)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer"
+            onClick={playMode === 'story' ? onOpenStoryLadder : onEnterSelect}
+            className="group min-h-[48px] inline-flex items-center gap-2.5 px-6 py-3 rounded-md bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-display font-bold text-base tracking-wider uppercase shadow-[0_12px_32px_rgba(220,38,38,0.45)] hover:brightness-110 cursor-pointer"
           >
-            <span>{playMode === 'tournament' ? 'Enter World Cup' : 'Select Fighter'}</span>
+            <span>
+              {playMode === 'story'
+                ? `Story Map (Stage ${Math.min(100, progress.storyStageCleared + 1)}/100)`
+                : playMode === 'tournament'
+                  ? 'Enter World Cup'
+                  : playMode === 'ranked'
+                    ? 'Enter Ranked Arena'
+                    : 'Select Fighter'}
+            </span>
             <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
           <button
             type="button"
-            onClick={onWatchRewardedAd}
-            className="min-h-[48px] inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#111524]/95 border border-amber-400/45 hover:border-amber-300 text-amber-300 text-xs font-semibold whitespace-nowrap cursor-pointer"
+            onClick={onOpenStoryLadder}
+            className="min-h-[48px] inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#111524]/95 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
-            <Award className="w-4 h-4 text-amber-400" />
-            <span>Free +150 Gold &amp; +2 Gems (Ad)</span>
+            <Crown className="w-4 h-4 text-amber-400" />
+            <span>100-Stage Ladder</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onWatchRewardedAd}
+            className="min-h-[48px] inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#111524]/95 border border-emerald-400/45 hover:border-emerald-300 text-emerald-300 text-xs font-semibold whitespace-nowrap cursor-pointer"
+          >
+            <Award className="w-4 h-4 text-emerald-400" />
+            <span>+150G &amp; +2 Gems (Ad)</span>
           </button>
         </div>
 
         <div className="pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-400">
           <span className="hidden md:inline">
-            WASD Move · J/U/K/L Strike · R Counter · E Throw · I Special · H Finisher · Space Jump
+            52 Global Fighters · 14 3D Arenas · Fair-Play PvP · WebRTC Voice &amp; Team Battles
           </span>
           <span className="md:hidden">
-            Touch Joystick &amp; Arcade Pad enabled for Android play
+            52 Fighters · 100 Stages · Touch Joystick Enabled
           </span>
           <button
             type="button"

@@ -1,5 +1,7 @@
 import {
   ACHIEVEMENTS,
+  BATTLE_PASS_PREMIUM_GEM_COST,
+  BATTLE_PASS_TIERS,
   COSMETIC_ITEMS,
   CURRENCY_EXCHANGE_OFFERS,
   CosmeticSlot,
@@ -10,17 +12,20 @@ import {
   DEFAULT_UNLOCKED_STAGES,
   DEFAULT_UNLOCKED_TOURNAMENTS,
   EquippedCosmetics,
-  FIGHTER_UNLOCK_INFO,
   LUCKY_WHEEL_SLICES,
   LuckyWheelSlice,
+  SKILL_TREE_NODES,
   SPECIAL_EVENT_TIERS,
   STAGE_UNLOCK_INFO,
+  WEEKLY_MISSIONS,
+  getFighterUnlockInfo,
 } from './catalog';
-import type { Difficulty } from './engine';
-import { TOURNAMENTS, type StageId } from './fighters';
+import type { Difficulty, PlayMode } from './engine';
+import { STORY_STAGES_100, TOURNAMENTS, type StageId } from './fighters';
 
 export type GraphicsQuality = 'auto' | 'low' | 'medium' | 'high';
 export type TouchControlsMode = 'auto' | 'always' | 'off';
+export type TargetFpsMode = '60' | '120';
 
 export type FighterUpgradeStat = 'strength' | 'speed' | 'defense' | 'stamina' | 'special';
 
@@ -60,6 +65,10 @@ const VALID_STAGES: StageId[] = [
   'dojo',
   'cricketground',
   'stadium',
+  'mountain',
+  'snow',
+  'underground',
+  'futuristic',
 ];
 
 function sanitizeStageId(raw: unknown): StageId {
@@ -70,11 +79,29 @@ function sanitizeStageId(raw: unknown): StageId {
   return 'temple';
 }
 
+export function generatePlayerId(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = 'IF-';
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
+export function getCurrentWeekKey(): string {
+  const d = new Date();
+  const jan1 = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d.getTime() - jan1.getTime()) / 86400000);
+  const week = Math.ceil((days + jan1.getDay() + 1) / 7);
+  return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
 export interface GameSettings {
   sfxVolume: number;
   musicVolume: number;
   muted: boolean;
   graphicsQuality: GraphicsQuality;
+  targetFpsMode: TargetFpsMode;
   touchControlsMode: TouchControlsMode;
   vibration: boolean;
   showFps: boolean;
@@ -86,6 +113,7 @@ export interface GameSettings {
 }
 
 export interface PlayerProgress {
+  playerId: string;
   coins: number;
   gems: number;
   points: number;
@@ -97,6 +125,21 @@ export interface PlayerProgress {
   highestCombo: number;
   arcadeClears: number;
   tournamentClears: number;
+  storyStageCleared: number;
+  bestSurvivalWave: number;
+  rankedMmr: number;
+  rankedWins: number;
+  rankedLosses: number;
+  skillPoints: number;
+  fighterSkillNodes: Record<string, string[]>;
+  battlePassXp: number;
+  battlePassPremium: boolean;
+  claimedBpFree: number[];
+  claimedBpPaid: number[];
+  weeklyKey: string;
+  matchesWeek: number;
+  winsWeek: number;
+  claimedWeeklyMissions: string[];
   winStreak: number;
   bestStreak: number;
   rageBoostCharges: number;
@@ -144,6 +187,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   musicVolume: 0.52,
   muted: false,
   graphicsQuality: 'auto',
+  targetFpsMode: '120',
   touchControlsMode: 'auto',
   vibration: true,
   showFps: false,
@@ -160,6 +204,7 @@ export function getTodayDateString(): string {
 }
 
 export const DEFAULT_PROGRESS: PlayerProgress = {
+  playerId: generatePlayerId(),
   coins: 240,
   gems: 15,
   points: 150,
@@ -171,6 +216,21 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   highestCombo: 0,
   arcadeClears: 0,
   tournamentClears: 0,
+  storyStageCleared: 0,
+  bestSurvivalWave: 0,
+  rankedMmr: 1000,
+  rankedWins: 0,
+  rankedLosses: 0,
+  skillPoints: 3,
+  fighterSkillNodes: {},
+  battlePassXp: 0,
+  battlePassPremium: false,
+  claimedBpFree: [],
+  claimedBpPaid: [],
+  weeklyKey: getCurrentWeekKey(),
+  matchesWeek: 0,
+  winsWeek: 0,
+  claimedWeeklyMissions: [],
   winStreak: 0,
   bestStreak: 0,
   rageBoostCharges: 2,
@@ -241,18 +301,46 @@ export function getFighterUpgrades(progress: PlayerProgress, fighterId: string):
 export function computeFighterCombatStats(
   progress: PlayerProgress,
   fighterId: string,
+  fairPlayNormalized = false,
 ): FighterCombatModifiers {
+  if (fairPlayNormalized) {
+    return {
+      damageMult: 1,
+      speedMult: 1,
+      defenseMult: 1,
+      maxHpBonus: 0,
+      specialMult: 1,
+      powerRating: 1000,
+    };
+  }
   const u = getFighterUpgrades(progress, fighterId);
   const mastery = fighterMasteryLevel(progress.fighterXp[fighterId] || 0).level;
-  const damageMult = 1 + (u.strength - 1) * 0.032 + (mastery - 1) * 0.008;
-  const speedMult = 1 + (u.speed - 1) * 0.025;
-  const defenseMult = Math.max(0.68, 1 - (u.defense - 1) * 0.03);
-  const maxHpBonus = (u.stamina - 1) * 6 + (mastery - 1) * 2;
-  const specialMult = 1 + (u.special - 1) * 0.045;
+  const ownedNodes = progress.fighterSkillNodes[fighterId] || [];
+  let nodeDmg = 0;
+  let nodeSpd = 0;
+  let nodeDef = 0;
+  let nodeHp = 0;
+  let nodeSpec = 0;
+  for (const nodeId of ownedNodes) {
+    const def = SKILL_TREE_NODES.find((n) => n.id === nodeId);
+    if (!def) continue;
+    nodeDmg += def.damagePct || 0;
+    nodeSpd += def.speedPct || 0;
+    nodeDef += def.defensePct || 0;
+    nodeHp += def.maxHpBonus || 0;
+    nodeSpec += def.specialPct || 0;
+  }
+
+  const damageMult = 1 + (u.strength - 1) * 0.032 + (mastery - 1) * 0.008 + nodeDmg;
+  const speedMult = 1 + (u.speed - 1) * 0.025 + nodeSpd;
+  const defenseMult = Math.max(0.58, 1 - (u.defense - 1) * 0.03 - nodeDef);
+  const maxHpBonus = (u.stamina - 1) * 6 + (mastery - 1) * 2 + nodeHp;
+  const specialMult = 1 + (u.special - 1) * 0.045 + nodeSpec;
   const powerRating =
     1000 +
     (u.strength + u.speed + u.defense + u.stamina + u.special - 5) * 45 +
-    (mastery - 1) * 25;
+    (mastery - 1) * 25 +
+    ownedNodes.length * 40;
 
   return {
     damageMult,
@@ -342,6 +430,7 @@ export function grantXpToProgress(
       ...progress,
       xp,
       level,
+      skillPoints: progress.skillPoints + levelsGained,
       coins: progress.coins + levelUpGold,
       gems: progress.gems + levelUpGems,
       points: progress.points + levelUpPoints,
@@ -388,9 +477,11 @@ export function loadSaveData(): SaveData {
 
     const today = getTodayDateString();
     const sameMissionDay = p.missionDate === today;
+    const weekKey = getCurrentWeekKey();
+    const sameWeek = p.weeklyKey === weekKey;
 
-    return {
-      version: 3,
+    const hydrated: SaveData = {
+      version: 4,
       settings: {
         sfxVolume: clamp01(s.sfxVolume, DEFAULT_SETTINGS.sfxVolume),
         musicVolume: clamp01(s.musicVolume, DEFAULT_SETTINGS.musicVolume),
@@ -402,6 +493,7 @@ export function loadSaveData(): SaveData {
           s.graphicsQuality === 'auto'
             ? s.graphicsQuality
             : DEFAULT_SETTINGS.graphicsQuality,
+        targetFpsMode: s.targetFpsMode === '60' || s.targetFpsMode === '120' ? s.targetFpsMode : '120',
         touchControlsMode:
           s.touchControlsMode === 'auto' ||
           s.touchControlsMode === 'always' ||
@@ -426,6 +518,10 @@ export function loadSaveData(): SaveData {
             : DEFAULT_SETTINGS.lastTournamentId,
       },
       progress: {
+        playerId:
+          typeof p.playerId === 'string' && /^IF-[A-Z0-9]{6}$/.test(p.playerId)
+            ? p.playerId
+            : generatePlayerId(),
         coins: typeof p.coins === 'number' && p.coins >= 0 ? Math.floor(p.coins) : DEFAULT_PROGRESS.coins,
         gems: typeof p.gems === 'number' && p.gems >= 0 ? Math.floor(p.gems) : DEFAULT_PROGRESS.gems,
         points: typeof p.points === 'number' && p.points >= 0 ? Math.floor(p.points) : DEFAULT_PROGRESS.points,
@@ -438,6 +534,30 @@ export function loadSaveData(): SaveData {
         arcadeClears: typeof p.arcadeClears === 'number' && p.arcadeClears >= 0 ? p.arcadeClears : 0,
         tournamentClears:
           typeof p.tournamentClears === 'number' && p.tournamentClears >= 0 ? p.tournamentClears : 0,
+        storyStageCleared:
+          typeof p.storyStageCleared === 'number' && p.storyStageCleared >= 0
+            ? Math.min(100, p.storyStageCleared)
+            : 0,
+        bestSurvivalWave:
+          typeof p.bestSurvivalWave === 'number' && p.bestSurvivalWave >= 0 ? p.bestSurvivalWave : 0,
+        rankedMmr: typeof p.rankedMmr === 'number' && p.rankedMmr >= 100 ? p.rankedMmr : 1000,
+        rankedWins: typeof p.rankedWins === 'number' && p.rankedWins >= 0 ? p.rankedWins : 0,
+        rankedLosses: typeof p.rankedLosses === 'number' && p.rankedLosses >= 0 ? p.rankedLosses : 0,
+        skillPoints:
+          typeof p.skillPoints === 'number' && p.skillPoints >= 0
+            ? p.skillPoints
+            : DEFAULT_PROGRESS.skillPoints,
+        fighterSkillNodes:
+          p.fighterSkillNodes && typeof p.fighterSkillNodes === 'object' ? { ...p.fighterSkillNodes } : {},
+        battlePassXp: typeof p.battlePassXp === 'number' && p.battlePassXp >= 0 ? p.battlePassXp : 0,
+        battlePassPremium: typeof p.battlePassPremium === 'boolean' ? p.battlePassPremium : false,
+        claimedBpFree: Array.isArray(p.claimedBpFree) ? [...p.claimedBpFree] : [],
+        claimedBpPaid: Array.isArray(p.claimedBpPaid) ? [...p.claimedBpPaid] : [],
+        weeklyKey: weekKey,
+        matchesWeek: sameWeek && typeof p.matchesWeek === 'number' ? p.matchesWeek : 0,
+        winsWeek: sameWeek && typeof p.winsWeek === 'number' ? p.winsWeek : 0,
+        claimedWeeklyMissions:
+          sameWeek && Array.isArray(p.claimedWeeklyMissions) ? [...p.claimedWeeklyMissions] : [],
         winStreak: typeof p.winStreak === 'number' && p.winStreak >= 0 ? p.winStreak : 0,
         bestStreak: typeof p.bestStreak === 'number' && p.bestStreak >= 0 ? p.bestStreak : 0,
         rageBoostCharges:
@@ -496,9 +616,13 @@ export function loadSaveData(): SaveData {
         lastUpdated: typeof p.lastUpdated === 'number' ? p.lastUpdated : Date.now(),
       },
     };
+    if (!p.playerId) {
+      persistSaveData(hydrated);
+    }
+    return hydrated;
   } catch {
     return {
-      version: 3,
+      version: 4,
       settings: { ...DEFAULT_SETTINGS },
       progress: { ...DEFAULT_PROGRESS },
     };
@@ -744,8 +868,7 @@ export function purchaseFighter(
   if (current.progress.unlockedFighters.includes(fighterId)) {
     return { next: current, success: false, reason: 'Already unlocked' };
   }
-  const info = FIGHTER_UNLOCK_INFO[fighterId];
-  if (!info) return { next: current, success: false, reason: 'Invalid fighter' };
+  const info = getFighterUnlockInfo(fighterId);
 
   if (currency === 'gold' && current.progress.coins < info.costGold) {
     return { next: current, success: false, reason: 'Not enough Gold' };
@@ -942,18 +1065,210 @@ export function purchaseCurrencyOffer(
   return { next, success: true };
 }
 
+export function unlockSkillNode(
+  current: SaveData,
+  fighterId: string,
+  nodeId: string,
+): { next: SaveData; success: boolean; reason?: string } {
+  const node = SKILL_TREE_NODES.find((n) => n.id === nodeId);
+  if (!node) return { next: current, success: false, reason: 'Invalid skill node' };
+  const owned = current.progress.fighterSkillNodes[fighterId] || [];
+  if (owned.includes(nodeId)) {
+    return { next: current, success: false, reason: 'Skill already unlocked' };
+  }
+  if (node.requires && !owned.includes(node.requires)) {
+    return { next: current, success: false, reason: 'Unlock previous tier first' };
+  }
+  if (current.progress.skillPoints < node.spCost) {
+    return { next: current, success: false, reason: `Requires ${node.spCost} Skill Points` };
+  }
+  const next: SaveData = {
+    ...current,
+    progress: {
+      ...current.progress,
+      skillPoints: current.progress.skillPoints - node.spCost,
+      fighterSkillNodes: {
+        ...current.progress.fighterSkillNodes,
+        [fighterId]: [...owned, nodeId],
+      },
+    },
+  };
+  persistSaveData(next);
+  return { next, success: true };
+}
+
+export function unlockBattlePassPremium(current: SaveData): { next: SaveData; success: boolean; reason?: string } {
+  if (current.progress.battlePassPremium) {
+    return { next: current, success: false, reason: 'Already Premium' };
+  }
+  if (current.progress.gems < BATTLE_PASS_PREMIUM_GEM_COST) {
+    return { next: current, success: false, reason: `Requires ${BATTLE_PASS_PREMIUM_GEM_COST} Gems` };
+  }
+  const next: SaveData = {
+    ...current,
+    progress: {
+      ...current.progress,
+      gems: current.progress.gems - BATTLE_PASS_PREMIUM_GEM_COST,
+      battlePassPremium: true,
+    },
+  };
+  persistSaveData(next);
+  return { next, success: true };
+}
+
+export function claimBattlePassTier(
+  current: SaveData,
+  tier: number,
+  track: 'free' | 'paid',
+): { next: SaveData; success: boolean; reason?: string } {
+  const tierDef = BATTLE_PASS_TIERS.find((t) => t.tier === tier);
+  if (!tierDef) return { next: current, success: false, reason: 'Tier not found' };
+  if (current.progress.battlePassXp < tierDef.xpRequired) {
+    return { next: current, success: false, reason: 'Need more Battle Pass XP' };
+  }
+  if (track === 'paid' && !current.progress.battlePassPremium) {
+    return { next: current, success: false, reason: 'Unlock Premium Track first' };
+  }
+  const list = track === 'free' ? current.progress.claimedBpFree : current.progress.claimedBpPaid;
+  if (list.includes(tier)) {
+    return { next: current, success: false, reason: 'Already claimed' };
+  }
+  const reward = track === 'free' ? tierDef.freeReward : tierDef.paidReward;
+  const unlockedCosmetics = reward.cosmeticId && !current.progress.unlockedCosmetics.includes(reward.cosmeticId)
+    ? [...current.progress.unlockedCosmetics, reward.cosmeticId]
+    : current.progress.unlockedCosmetics;
+
+  const next: SaveData = {
+    ...current,
+    progress: {
+      ...current.progress,
+      coins: current.progress.coins + (reward.gold || 0),
+      gems: current.progress.gems + (reward.gems || 0),
+      points: current.progress.points + (reward.points || 0),
+      spinTickets: current.progress.spinTickets + (reward.tickets || 0),
+      skillPoints: current.progress.skillPoints + (reward.skillPoints || 0),
+      unlockedCosmetics,
+      claimedBpFree: track === 'free' ? [...current.progress.claimedBpFree, tier] : current.progress.claimedBpFree,
+      claimedBpPaid: track === 'paid' ? [...current.progress.claimedBpPaid, tier] : current.progress.claimedBpPaid,
+    },
+  };
+  persistSaveData(next);
+  return { next, success: true };
+}
+
+export function getWeeklyMetricValue(
+  progress: PlayerProgress,
+  metric: (typeof WEEKLY_MISSIONS)[number]['metric'],
+): number {
+  const sameWeek = progress.weeklyKey === getCurrentWeekKey();
+  switch (metric) {
+    case 'matchesWeek':
+      return sameWeek ? progress.matchesWeek : 0;
+    case 'winsWeek':
+      return sameWeek ? progress.winsWeek : 0;
+    case 'storyStageCleared':
+      return progress.storyStageCleared;
+    case 'totalWins':
+      return progress.totalWins;
+  }
+}
+
+export function claimWeeklyMission(
+  current: SaveData,
+  missionId: string,
+): { next: SaveData; claimed: boolean } {
+  const mission = WEEKLY_MISSIONS.find((m) => m.id === missionId);
+  if (!mission) return { next: current, claimed: false };
+  const weekKey = getCurrentWeekKey();
+  const sameWeek = current.progress.weeklyKey === weekKey;
+  const claimedList = sameWeek ? current.progress.claimedWeeklyMissions : [];
+  if (claimedList.includes(missionId)) return { next: current, claimed: false };
+  if (getWeeklyMetricValue(current.progress, mission.metric) < mission.target) {
+    return { next: current, claimed: false };
+  }
+  const next: SaveData = {
+    ...current,
+    progress: {
+      ...current.progress,
+      weeklyKey: weekKey,
+      coins: current.progress.coins + mission.rewardGold,
+      gems: current.progress.gems + mission.rewardGems,
+      skillPoints: current.progress.skillPoints + mission.rewardSkillPoints,
+      battlePassXp: current.progress.battlePassXp + mission.rewardBpXp,
+      claimedWeeklyMissions: [...claimedList, missionId],
+    },
+  };
+  persistSaveData(next);
+  return { next, claimed: true };
+}
+
+export function mergeCloudSave(
+  localSave: SaveData,
+  remoteRaw: { progress?: Partial<PlayerProgress>; settings?: Partial<GameSettings> },
+): SaveData {
+  const rp = remoteRaw.progress;
+  if (!rp) return localSave;
+  const lp = localSave.progress;
+  const pickNewer = (rp.lastUpdated || 0) > lp.lastUpdated;
+
+  const mergedFighters = Array.from(
+    new Set([...lp.unlockedFighters, ...(Array.isArray(rp.unlockedFighters) ? rp.unlockedFighters : [])]),
+  );
+  const mergedStages = Array.from(
+    new Set([...lp.unlockedStages, ...(Array.isArray(rp.unlockedStages) ? rp.unlockedStages : [])]),
+  ) as StageId[];
+  const mergedCosmetics = Array.from(
+    new Set([...lp.unlockedCosmetics, ...(Array.isArray(rp.unlockedCosmetics) ? rp.unlockedCosmetics : [])]),
+  );
+  const mergedNodes: Record<string, string[]> = { ...lp.fighterSkillNodes };
+  if (rp.fighterSkillNodes) {
+    for (const [k, v] of Object.entries(rp.fighterSkillNodes)) {
+      mergedNodes[k] = Array.from(new Set([...(mergedNodes[k] || []), ...(Array.isArray(v) ? v : [])]));
+    }
+  }
+
+  const next: SaveData = {
+    version: 4,
+    settings: pickNewer && remoteRaw.settings ? { ...localSave.settings, ...remoteRaw.settings } : localSave.settings,
+    progress: {
+      ...(pickNewer ? { ...lp, ...rp } : { ...rp, ...lp }),
+      playerId: lp.playerId || rp.playerId || generatePlayerId(),
+      coins: Math.max(lp.coins, rp.coins || 0),
+      gems: Math.max(lp.gems, rp.gems || 0),
+      points: Math.max(lp.points, rp.points || 0),
+      level: Math.max(lp.level, rp.level || 1),
+      totalWins: Math.max(lp.totalWins, rp.totalWins || 0),
+      storyStageCleared: Math.max(lp.storyStageCleared, rp.storyStageCleared || 0),
+      bestSurvivalWave: Math.max(lp.bestSurvivalWave, rp.bestSurvivalWave || 0),
+      rankedMmr: pickNewer && typeof rp.rankedMmr === 'number' ? rp.rankedMmr : lp.rankedMmr,
+      battlePassXp: Math.max(lp.battlePassXp, rp.battlePassXp || 0),
+      battlePassPremium: lp.battlePassPremium || Boolean(rp.battlePassPremium),
+      unlockedFighters: mergedFighters,
+      unlockedStages: mergedStages,
+      unlockedCosmetics: mergedCosmetics,
+      fighterSkillNodes: mergedNodes,
+      lastUpdated: Math.max(lp.lastUpdated, rp.lastUpdated || 0),
+    },
+  };
+  persistSaveData(next);
+  return next;
+}
+
 export interface MatchOutcomeSummary {
   next: SaveData;
   earnedCoins: number;
   earnedGems: number;
   earnedPoints: number;
   earnedXp: number;
+  earnedSkillPoints: number;
   levelsGained: number;
   levelUpGold: number;
   baseCoins: number;
   comboBonusCoins: number;
   stageCoins: number;
   stageGems: number;
+  unlockedFighterId?: string;
+  unlockedCosmeticId?: string;
 }
 
 export function applyMatchOutcome(
@@ -963,7 +1278,7 @@ export function applyMatchOutcome(
     fighterId: string;
     stageId: StageId;
     maxCombo: number;
-    playMode: 'arcade' | 'versus' | 'practice' | 'tournament';
+    playMode: PlayMode | 'arcade' | 'versus' | 'practice';
     difficulty: Difficulty;
     stageGoldCollected: number;
     stageGemsCollected?: number;
@@ -973,13 +1288,15 @@ export function applyMatchOutcome(
     throwsLanded: number;
     countersLanded?: number;
     finishersLanded?: number;
+    storyStageNumber?: number;
+    survivalWaveReached?: number;
     tournamentGrandWin?: boolean;
     tournamentRewardGold?: number;
     tournamentRewardGems?: number;
     tournamentRewardPoints?: number;
   },
 ): MatchOutcomeSummary {
-  if (opts.playMode === 'practice') {
+  if (opts.playMode === 'training' || opts.playMode === 'practice') {
     const next: SaveData = {
       ...current,
       progress: {
@@ -997,6 +1314,7 @@ export function applyMatchOutcome(
       earnedGems: 0,
       earnedPoints: 0,
       earnedXp: 0,
+      earnedSkillPoints: 0,
       levelsGained: 0,
       levelUpGold: 0,
       baseCoins: 0,
@@ -1007,12 +1325,18 @@ export function applyMatchOutcome(
   }
 
   const diffBonus = opts.difficulty === 'hard' ? 50 : opts.difficulty === 'normal' ? 25 : 15;
+  const storyDef =
+    opts.playMode === 'story' && opts.storyStageNumber
+      ? STORY_STAGES_100[Math.max(0, Math.min(99, opts.storyStageNumber - 1))]
+      : undefined;
+
   const tourneyBonus = opts.tournamentGrandWin
     ? (opts.tournamentRewardGold ?? 260)
     : opts.playMode === 'tournament' && opts.won
       ? 55
       : 0;
-  const rawBaseCoins = (opts.won ? 85 + diffBonus : 35) + tourneyBonus;
+  const storyBonus = storyDef && opts.won ? storyDef.rewardCoins : 0;
+  const rawBaseCoins = (opts.won ? 85 + diffBonus : 35) + tourneyBonus + storyBonus;
   const rawComboBonus = Math.min(70, opts.maxCombo * 6);
   const multiplier = current.progress.doubleRewardMatches > 0 ? 2 : 1;
 
@@ -1023,7 +1347,14 @@ export function applyMatchOutcome(
 
   const earnedCoins = baseCoins + comboBonusCoins + stageCoins;
   const earnedGems =
-    (opts.tournamentGrandWin ? (opts.tournamentRewardGems ?? 8) : opts.won ? 1 : 0) + stageGems;
+    (opts.tournamentGrandWin
+      ? (opts.tournamentRewardGems ?? 8)
+      : storyDef && opts.won
+        ? storyDef.rewardGems
+        : opts.won
+          ? 1
+          : 0) + stageGems;
+
   const earnedPoints =
     ((opts.won ? 115 : 40) +
       opts.maxCombo * 10 +
@@ -1032,10 +1363,28 @@ export function applyMatchOutcome(
       opts.stagePointsCollected) *
     multiplier;
   const earnedXp =
-    (opts.won ? 90 : 35) +
+    (opts.won ? 95 : 35) +
     opts.maxCombo * 4 +
     (opts.tournamentGrandWin ? 150 : 0) +
+    (storyDef && opts.won ? 40 + storyDef.stageNumber * 2 : 0) +
     opts.stageXpCollected;
+
+  const earnedSkillPoints = storyDef && opts.won ? storyDef.rewardSkillPoints : 0;
+  let unlockedFighterId: string | undefined;
+  let unlockedCosmeticId: string | undefined;
+  let nextUnlockedFighters = current.progress.unlockedFighters;
+  let nextUnlockedCosmetics = current.progress.unlockedCosmetics;
+
+  if (storyDef && opts.won) {
+    if (storyDef.unlockFighterId && !nextUnlockedFighters.includes(storyDef.unlockFighterId)) {
+      unlockedFighterId = storyDef.unlockFighterId;
+      nextUnlockedFighters = [...nextUnlockedFighters, storyDef.unlockFighterId];
+    }
+    if (storyDef.unlockCosmeticId && !nextUnlockedCosmetics.includes(storyDef.unlockCosmeticId)) {
+      unlockedCosmeticId = storyDef.unlockCosmeticId;
+      nextUnlockedCosmetics = [...nextUnlockedCosmetics, storyDef.unlockCosmeticId];
+    }
+  }
 
   const nextStreak = opts.won ? current.progress.winStreak + 1 : 0;
   const prevFighterWins = current.progress.fighterWins[opts.fighterId] || 0;
@@ -1046,20 +1395,39 @@ export function applyMatchOutcome(
 
   const today = getTodayDateString();
   const sameDay = current.progress.missionDate === today;
+  const weekKey = getCurrentWeekKey();
+  const sameWeek = current.progress.weeklyKey === weekKey;
+
+  const rankedDelta = opts.playMode === 'ranked' ? (opts.won ? 28 : -16) : 0;
 
   const updatedBase: PlayerProgress = {
     ...current.progress,
     coins: current.progress.coins + earnedCoins,
     gems: current.progress.gems + earnedGems,
     points: current.progress.points + earnedPoints,
+    skillPoints: current.progress.skillPoints + earnedSkillPoints,
     totalWins: current.progress.totalWins + (opts.won ? 1 : 0),
     totalLosses: current.progress.totalLosses + (opts.won ? 0 : 1),
     matchesPlayed: current.progress.matchesPlayed + 1,
     highestCombo: Math.max(current.progress.highestCombo, opts.maxCombo),
     arcadeClears:
-      current.progress.arcadeClears + (opts.won && opts.playMode === 'arcade' ? 1 : 0),
+      current.progress.arcadeClears +
+      (opts.won && (opts.playMode === 'career' || opts.playMode === 'arcade') ? 1 : 0),
     tournamentClears:
       current.progress.tournamentClears + (opts.tournamentGrandWin ? 1 : 0),
+    storyStageCleared:
+      storyDef && opts.won
+        ? Math.max(current.progress.storyStageCleared, storyDef.stageNumber)
+        : current.progress.storyStageCleared,
+    bestSurvivalWave: Math.max(current.progress.bestSurvivalWave, opts.survivalWaveReached || 0),
+    rankedMmr: Math.max(100, current.progress.rankedMmr + rankedDelta),
+    rankedWins: current.progress.rankedWins + (opts.playMode === 'ranked' && opts.won ? 1 : 0),
+    rankedLosses: current.progress.rankedLosses + (opts.playMode === 'ranked' && !opts.won ? 1 : 0),
+    battlePassXp: current.progress.battlePassXp + (opts.won ? 75 : 30),
+    weeklyKey: weekKey,
+    matchesWeek: (sameWeek ? current.progress.matchesWeek : 0) + 1,
+    winsWeek: (sameWeek ? current.progress.winsWeek : 0) + (opts.won ? 1 : 0),
+    claimedWeeklyMissions: sameWeek ? current.progress.claimedWeeklyMissions : [],
     winStreak: nextStreak,
     bestStreak: Math.max(current.progress.bestStreak, nextStreak),
     doubleRewardMatches: Math.max(0, current.progress.doubleRewardMatches - 1),
@@ -1073,6 +1441,8 @@ export function applyMatchOutcome(
     claimedMissions: sameDay ? current.progress.claimedMissions : [],
     eventWins: current.progress.eventWins + (opts.won ? 1 : 0),
     stagesWon: nextStagesWon,
+    unlockedFighters: nextUnlockedFighters,
+    unlockedCosmetics: nextUnlockedCosmetics,
     fighterWins: {
       ...current.progress.fighterWins,
       [opts.fighterId]: prevFighterWins + (opts.won ? 1 : 0),
@@ -1092,20 +1462,23 @@ export function applyMatchOutcome(
     earnedGems,
     earnedPoints,
     earnedXp,
+    earnedSkillPoints: earnedSkillPoints + leveled.levelsGained,
     levelsGained: leveled.levelsGained,
     levelUpGold: leveled.levelUpGold,
     baseCoins,
     comboBonusCoins,
     stageCoins,
     stageGems,
+    unlockedFighterId,
+    unlockedCosmeticId,
   };
 }
 
 export function resetAllSaveData(): SaveData {
   const fresh: SaveData = {
-    version: 3,
+    version: 4,
     settings: { ...DEFAULT_SETTINGS },
-    progress: { ...DEFAULT_PROGRESS, lastUpdated: Date.now() },
+    progress: { ...DEFAULT_PROGRESS, playerId: generatePlayerId(), lastUpdated: Date.now() },
   };
   persistSaveData(fresh);
   return fresh;

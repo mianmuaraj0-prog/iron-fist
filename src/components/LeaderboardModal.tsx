@@ -14,8 +14,10 @@ import {
   AuthUserInfo,
   LeaderboardRow,
   fetchGlobalLeaderboard,
+  signInAsGuest,
+  signInWithFacebook,
   signInWithGoogle,
-  signOutGoogle,
+  signOutAccount,
   syncPlayerToCloud,
 } from '../game/leaderboard';
 import { PlayerProgress, computeTournamentRank } from '../game/storage';
@@ -63,14 +65,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     void loadRows();
   }, [loadRows]);
 
-  const handleSignIn = async () => {
+  const handleAuth = async (fn: () => Promise<AuthUserInfo>) => {
     setErrorMsg('');
     setStatusMsg('');
     try {
-      const user = await signInWithGoogle();
-      setStatusMsg(`Signed in as ${user.displayName}. Ready to sync score!`);
-    } catch {
-      setErrorMsg('Google sign-in was cancelled or blocked.');
+      const user = await fn();
+      setStatusMsg(`Signed in via ${user.providerLabel} as ${user.displayName}. Ready to sync!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Sign-in was cancelled or blocked.');
     }
   };
 
@@ -78,7 +80,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     setErrorMsg('');
     setStatusMsg('');
     try {
-      await signOutGoogle();
+      await signOutAccount();
       setStatusMsg('Signed out.');
     } catch {
       setErrorMsg('Unable to sign out right now.');
@@ -110,8 +112,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const localRank = computeTournamentRank(progress.totalWins, progress.level);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/82">
-      <div className="w-full max-w-4xl bg-[#0b0e17] border border-sky-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-5 bg-black/82">
+      <div className="w-full max-w-4xl bg-[#0b0e17] border border-sky-400/35 rounded-xl p-3.5 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter overflow-hidden">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -123,7 +125,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 WORLD CHAMPIONSHIP LEADERBOARD
               </h2>
               <p className="text-xs text-stone-400">
-                Live Firebase rankings across global contenders · Top 25 by Rank Points
+                Live Firebase rankings across global contenders · Top 25 by Rank Points &amp; MMR
               </p>
             </div>
           </div>
@@ -151,12 +153,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
 
         {/* Account & Sync Bar */}
         <div className="my-3 rounded-xl bg-[#121625] border border-white/12 p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {authUser ? (
               <>
                 <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-300">
                   <UserCheck className="w-4 h-4" />
-                  <span className="font-semibold">{authUser.displayName}</span>
+                  <span className="font-semibold">
+                    {authUser.providerLabel}: {authUser.displayName}
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -168,20 +172,37 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => void handleSignIn()}
-                className="min-h-[38px] px-3.5 rounded-md bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>Sign in with Google to Post Rank</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void handleAuth(signInWithGoogle)}
+                  className="min-h-[36px] px-3 rounded-md bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Google</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAuth(signInWithFacebook)}
+                  className="min-h-[36px] px-3 rounded-md bg-[#1877F2] hover:brightness-110 text-white font-bold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Facebook</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAuth(signInAsGuest)}
+                  className="min-h-[36px] px-3 rounded-md bg-white/10 hover:bg-white/20 text-stone-200 font-semibold text-xs flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Guest</span>
+                </button>
+              </div>
             )}
 
             <div className="text-xs text-stone-400">
-              Your Stats:{' '}
+              ID <span className="text-white font-mono-num">{progress.playerId}</span> ·{' '}
               <span className="text-amber-300 font-semibold">
-                {localRank} · LV.{progress.level} · {progress.totalWins}W · {progress.points} Pts
+                {localRank} · {progress.rankedMmr} MMR · {progress.points} Pts
               </span>
             </div>
           </div>
@@ -230,7 +251,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                 <th className="py-2.5 px-3 hidden sm:table-cell">Main Fighter</th>
                 <th className="py-2.5 px-3 hidden md:table-cell">Rank Title</th>
                 <th className="py-2.5 px-3 text-right">LV</th>
-                <th className="py-2.5 px-3 text-right hidden sm:table-cell">PWR</th>
+                <th className="py-2.5 px-3 text-right hidden sm:table-cell">MMR</th>
                 <th className="py-2.5 px-3 text-right">Wins</th>
                 <th className="py-2.5 px-3 text-right">Points</th>
               </tr>
@@ -245,7 +266,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
               ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-stone-400">
-                    No contenders posted yet. Sign in with Google and sync your score to claim #1!
+                    No contenders posted yet. Sign in with Google, Facebook, or Guest to claim #1!
                   </td>
                 </tr>
               ) : (
@@ -280,8 +301,8 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
                         {row.rankTitle}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono-num">{row.level}</td>
-                      <td className="py-2.5 px-3 text-right font-mono-num hidden sm:table-cell text-sky-300">
-                        {row.powerRating}
+                      <td className="py-2.5 px-3 text-right font-mono-num hidden sm:table-cell text-cyan-300">
+                        {row.rankedMmr}
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono-num text-emerald-300">
                         {row.wins}

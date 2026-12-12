@@ -1,4 +1,10 @@
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInAnonymously,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   collection,
   doc,
@@ -12,7 +18,14 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { OperationType, auth, db, googleProvider, handleFirestoreError } from '../firebase';
+import {
+  OperationType,
+  auth,
+  db,
+  facebookProvider,
+  googleProvider,
+  handleFirestoreError,
+} from '../firebase';
 import {
   PlayerProgress,
   computeFighterCombatStats,
@@ -25,6 +38,8 @@ export interface AuthUserInfo {
   email: string | null;
   photoURL: string | null;
   emailVerified: boolean;
+  isAnonymous: boolean;
+  providerLabel: 'Google' | 'Facebook' | 'Guest';
 }
 
 export interface LeaderboardRow {
@@ -36,16 +51,25 @@ export interface LeaderboardRow {
   points: number;
   level: number;
   powerRating: number;
+  rankedMmr: number;
 }
 
 function mapUser(u: User | null): AuthUserInfo | null {
   if (!u) return null;
+  const pid = u.providerData[0]?.providerId ?? '';
+  const providerLabel: 'Google' | 'Facebook' | 'Guest' = u.isAnonymous
+    ? 'Guest'
+    : pid.includes('facebook')
+      ? 'Facebook'
+      : 'Google';
   return {
     uid: u.uid,
-    displayName: u.displayName || 'Contender',
+    displayName: u.displayName || (u.isAnonymous ? 'Guest Fighter' : 'Contender'),
     email: u.email,
     photoURL: u.photoURL,
     emailVerified: u.emailVerified,
+    isAnonymous: u.isAnonymous,
+    providerLabel,
   };
 }
 
@@ -56,17 +80,52 @@ export function subscribeAuthState(cb: (user: AuthUserInfo | null) => void): () 
 export async function signInWithGoogle(): Promise<AuthUserInfo> {
   const cred = await signInWithPopup(auth, googleProvider);
   const info = mapUser(cred.user);
-  if (!info) {
-    throw new Error('Google sign-in did not return an authenticated user.');
-  }
+  if (!info) throw new Error('Google sign-in did not return an authenticated user.');
   return info;
 }
 
-export async function signOutGoogle(): Promise<void> {
+export async function signInWithFacebook(): Promise<AuthUserInfo> {
+  try {
+    const cred = await signInWithPopup(auth, facebookProvider);
+    const info = mapUser(cred.user);
+    if (!info) throw new Error('Facebook sign-in did not return an authenticated user.');
+    return info;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('operation-not-allowed') || msg.includes('configuration-not-found')) {
+      throw new Error(
+        'Enable Facebook provider in Firebase Console -> Authentication -> Sign-in method first.',
+      );
+    }
+    throw err;
+  }
+}
+
+export async function signInAsGuest(): Promise<AuthUserInfo> {
+  try {
+    const cred = await signInAnonymously(auth);
+    const info = mapUser(cred.user);
+    if (!info) throw new Error('Guest sign-in did not return an authenticated user.');
+    return info;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('operation-not-allowed') || msg.includes('admin-restricted-operation')) {
+      throw new Error(
+        'Enable Anonymous sign-in in Firebase Console -> Authentication -> Sign-in method first.',
+      );
+    }
+    throw err;
+  }
+}
+
+export async function signOutAccount(): Promise<void> {
   await signOut(auth);
 }
 
-export async function fetchGlobalLeaderboard(maxRows = 25): Promise<LeaderboardRow[]> {
+// Backwards-compatible alias
+export const signOutGoogle = signOutAccount;
+
+export async function fetchGlobalLeaderboard(maxRows = 30): Promise<LeaderboardRow[]> {
   try {
     const q = query(
       collection(db, 'leaderboard'),
@@ -87,10 +146,57 @@ export async function fetchGlobalLeaderboard(maxRows = 25): Promise<LeaderboardR
         points: typeof data.points === 'number' ? data.points : 0,
         level: typeof data.level === 'number' ? data.level : 1,
         powerRating: typeof data.powerRating === 'number' ? data.powerRating : 1000,
+        rankedMmr: typeof data.rankedMmr === 'number' ? data.rankedMmr : 1000,
       };
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'leaderboard');
+  }
+}
+
+export async function loadCloudSave(): Promise<Partial<PlayerProgress> | null> {
+  const user = auth.currentUser;
+  if (!user) return null;
+  const userPath = `users/${user.uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const out: Partial<PlayerProgress> = {};
+    if (typeof data.playerId === 'string') out.playerId = data.playerId;
+    if (typeof data.displayName === 'string') out.playerHandle = data.displayName;
+    if (typeof data.coins === 'number') out.coins = data.coins;
+    if (typeof data.gems === 'number') out.gems = data.gems;
+    if (typeof data.points === 'number') out.points = data.points;
+    if (typeof data.xp === 'number') out.xp = data.xp;
+    if (typeof data.level === 'number') out.level = data.level;
+    if (typeof data.totalWins === 'number') out.totalWins = data.totalWins;
+    if (typeof data.totalMatches === 'number') out.matchesPlayed = data.totalMatches;
+    if (typeof data.storyStageCleared === 'number') out.storyStageCleared = data.storyStageCleared;
+    if (typeof data.bestSurvivalWave === 'number') out.bestSurvivalWave = data.bestSurvivalWave;
+    if (typeof data.rankedMmr === 'number') out.rankedMmr = data.rankedMmr;
+    if (typeof data.rankedWins === 'number') out.rankedWins = data.rankedWins;
+    if (typeof data.rankedLosses === 'number') out.rankedLosses = data.rankedLosses;
+    if (typeof data.skillPoints === 'number') out.skillPoints = data.skillPoints;
+    if (typeof data.battlePassXp === 'number') out.battlePassXp = data.battlePassXp;
+    if (typeof data.battlePassPremium === 'boolean') out.battlePassPremium = data.battlePassPremium;
+    if (Array.isArray(data.unlockedFighters)) {
+      out.unlockedFighters = data.unlockedFighters.filter((v): v is string => typeof v === 'string');
+    }
+    if (Array.isArray(data.unlockedStages)) {
+      out.unlockedStages = data.unlockedStages.filter(
+        (v): v is PlayerProgress['unlockedStages'][number] => typeof v === 'string',
+      );
+    }
+    if (Array.isArray(data.ownedCosmetics)) {
+      out.unlockedCosmetics = data.ownedCosmetics.filter((v): v is string => typeof v === 'string');
+    }
+    if (Array.isArray(data.claimedAchievements)) {
+      out.claimedAchievements = data.claimedAchievements.filter((v): v is string => typeof v === 'string');
+    }
+    return out;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userPath);
   }
 }
 
@@ -100,10 +206,7 @@ export async function syncPlayerToCloud(
 ): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('Sign in with Google first to sync your score to the global leaderboard.');
-  }
-  if (!user.emailVerified) {
-    throw new Error('Verified Google email required to submit scores.');
+    throw new Error('Sign in first (Google, Facebook, or Guest) to sync your progress to the cloud.');
   }
 
   const uid = user.uid;
@@ -112,12 +215,26 @@ export async function syncPlayerToCloud(
   const safeFighterId = /^[a-z0-9_\-]{2,32}$/.test(favoriteFighterId)
     ? favoriteFighterId
     : 'renji';
+  const safePlayerId = /^IF-[A-Z0-9]{4,10}$/.test(progress.playerId)
+    ? progress.playerId
+    : 'IF-000001';
 
   const wins = Math.max(0, Math.min(100000, Math.floor(progress.totalWins)));
+  const totalMatches = Math.max(wins, Math.min(200000, Math.floor(progress.matchesPlayed)));
   const points = Math.max(0, Math.min(100000000, Math.floor(progress.points)));
   const coins = Math.max(0, Math.min(100000000, Math.floor(progress.coins)));
   const gems = Math.max(0, Math.min(10000000, Math.floor(progress.gems)));
+  const xp = Math.max(0, Math.min(1000000, Math.floor(progress.xp)));
   const level = Math.max(1, Math.min(99, Math.floor(progress.level)));
+  const storyStageCleared = Math.max(0, Math.min(100, Math.floor(progress.storyStageCleared)));
+  const bestSurvivalWave = Math.max(0, Math.min(999, Math.floor(progress.bestSurvivalWave)));
+  const rankedMmr = Math.max(0, Math.min(10000, Math.floor(progress.rankedMmr)));
+  const rankedWins = Math.max(0, Math.min(100000, Math.floor(progress.rankedWins)));
+  const rankedLosses = Math.max(0, Math.min(100000, Math.floor(progress.rankedLosses)));
+  const skillPoints = Math.max(0, Math.min(5000, Math.floor(progress.skillPoints)));
+  const battlePassXp = Math.max(0, Math.min(1000000, Math.floor(progress.battlePassXp)));
+  const battlePassPremium = Boolean(progress.battlePassPremium);
+
   const rawRank = computeTournamentRank(wins, level).trim();
   const rankTitle = rawRank.length >= 2 ? rawRank.slice(0, 40) : 'Initiate';
   const powerRating = Math.max(
@@ -146,6 +263,7 @@ export async function syncPlayerToCloud(
         points,
         level,
         powerRating,
+        rankedMmr,
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -158,6 +276,7 @@ export async function syncPlayerToCloud(
         points,
         level,
         powerRating,
+        rankedMmr,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -166,7 +285,7 @@ export async function syncPlayerToCloud(
     handleFirestoreError(error, lbExists ? OperationType.UPDATE : OperationType.CREATE, lbPath);
   }
 
-  // 2. Sync private user profile
+  // 2. Sync private user profile + full cloud save fields
   const userPath = `users/${uid}`;
   const userRef = doc(db, 'users', uid);
   let userExists = false;
@@ -182,39 +301,50 @@ export async function syncPlayerToCloud(
       ? user.email
       : undefined;
 
+  const unlockedFighters = progress.unlockedFighters.slice(0, 64);
+  const unlockedStages = progress.unlockedStages.slice(0, 32);
+  const ownedCosmetics = progress.unlockedCosmetics.slice(0, 128);
+  const claimedAchievements = progress.claimedAchievements.slice(0, 64);
+
   try {
+    const sharedFields: Record<string, unknown> = {
+      displayName,
+      playerId: safePlayerId,
+      coins,
+      gems,
+      points,
+      xp,
+      level,
+      totalWins: wins,
+      totalMatches,
+      storyStageCleared,
+      bestSurvivalWave,
+      rankedMmr,
+      rankedWins,
+      rankedLosses,
+      skillPoints,
+      battlePassXp,
+      battlePassPremium,
+      unlockedFighters,
+      unlockedStages,
+      ownedCosmetics,
+      claimedAchievements,
+      updatedAt: serverTimestamp(),
+    };
+    if (validEmail) sharedFields.email = validEmail;
+
     if (userExists) {
-      const payload: Record<string, unknown> = {
-        displayName,
-        coins,
-        gems,
-        points,
-        level,
-        totalWins: wins,
-        updatedAt: serverTimestamp(),
-      };
-      if (validEmail) {
-        payload.email = validEmail;
-      }
-      await updateDoc(userRef, payload);
+      await updateDoc(userRef, sharedFields);
     } else {
-      const payload: Record<string, unknown> = {
+      await setDoc(userRef, {
         uid,
-        displayName,
-        coins,
-        gems,
-        points,
-        level,
-        totalWins: wins,
+        ...sharedFields,
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      if (validEmail) {
-        payload.email = validEmail;
-      }
-      await setDoc(userRef, payload);
+      });
     }
   } catch (error) {
     handleFirestoreError(error, userExists ? OperationType.UPDATE : OperationType.CREATE, userPath);
   }
 }
+
+export const saveCloudSave = syncPlayerToCloud;

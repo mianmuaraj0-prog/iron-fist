@@ -597,6 +597,26 @@ export const FIGHTER_UNLOCK_INFO: Record<string, FighterUnlockInfo> = {
   kane: { costGold: 560, costPoints: 780, costGems: 18, requiredLevel: 3 },
 };
 
+export function getFighterUnlockInfo(fighterId: string): FighterUnlockInfo {
+  if (FIGHTER_UNLOCK_INFO[fighterId]) {
+    return FIGHTER_UNLOCK_INFO[fighterId];
+  }
+  if (DEFAULT_UNLOCKED_FIGHTERS.includes(fighterId)) {
+    return { costGold: 0, costPoints: 0, costGems: 0, requiredLevel: 1 };
+  }
+  let hash = 0;
+  for (let i = 0; i < fighterId.length; i++) {
+    hash = (hash * 31 + fighterId.charCodeAt(i)) % 997;
+  }
+  const tier = (hash % 4) + 1;
+  return {
+    costGold: 220 + tier * 80,
+    costPoints: 300 + tier * 110,
+    costGems: 6 + tier * 3,
+    requiredLevel: Math.min(4, tier),
+  };
+}
+
 export interface StageUnlockInfo {
   costGold: number;
   costGems: number;
@@ -613,6 +633,10 @@ export const STAGE_UNLOCK_INFO: Record<StageId, StageUnlockInfo> = {
   neoncity: { costGold: 300, costGems: 9 },
   dojo: { costGold: 260, costGems: 8 },
   stadium: { costGold: 340, costGems: 10 },
+  mountain: { costGold: 180, costGems: 5 },
+  snow: { costGold: 240, costGems: 7 },
+  underground: { costGold: 280, costGems: 8 },
+  futuristic: { costGold: 360, costGems: 11 },
 };
 
 export interface DailyRewardStep {
@@ -963,4 +987,108 @@ export const CURRENCY_EXCHANGE_OFFERS: CurrencyOffer[] = [
     grantDoubleMatches: 3,
   },
 ];
+
+export type SkillBranch = 'strike' | 'guard' | 'agility' | 'spirit';
+
+export interface SkillTreeNodeDef {
+  id: string;
+  branch: SkillBranch;
+  tier: 1 | 2 | 3;
+  name: string;
+  description: string;
+  spCost: number;
+  requires?: string;
+  damagePct?: number;
+  speedPct?: number;
+  defensePct?: number;
+  maxHpBonus?: number;
+  specialPct?: number;
+}
+
+export const SKILL_TREE_NODES: SkillTreeNodeDef[] = [
+  { id: 'strike_1', branch: 'strike', tier: 1, name: 'Iron Knuckles', description: '+4% Base Strike Damage', spCost: 1, damagePct: 0.04 },
+  { id: 'strike_2', branch: 'strike', tier: 2, name: 'Heavy Impact', description: '+6% Strike Damage', spCost: 1, requires: 'strike_1', damagePct: 0.06 },
+  { id: 'strike_3', branch: 'strike', tier: 3, name: 'Apex Destroyer', description: '+9% Strike Damage & +5% Special', spCost: 2, requires: 'strike_2', damagePct: 0.09, specialPct: 0.05 },
+
+  { id: 'guard_1', branch: 'guard', tier: 1, name: 'Steel Stance', description: '+5% Damage Reduction & +10 HP', spCost: 1, defensePct: 0.05, maxHpBonus: 10 },
+  { id: 'guard_2', branch: 'guard', tier: 2, name: 'Unbreakable Rib', description: '+6% Damage Reduction & +15 HP', spCost: 1, requires: 'guard_1', defensePct: 0.06, maxHpBonus: 15 },
+  { id: 'guard_3', branch: 'guard', tier: 3, name: 'Colossus Core', description: '+8% Defense & +25 Max HP', spCost: 2, requires: 'guard_2', defensePct: 0.08, maxHpBonus: 25 },
+
+  { id: 'agility_1', branch: 'agility', tier: 1, name: 'Lightning Step', description: '+4% Walk & Sidestep Speed', spCost: 1, speedPct: 0.04 },
+  { id: 'agility_2', branch: 'agility', tier: 2, name: 'Shadow Footwork', description: '+6% Combat Mobility', spCost: 1, requires: 'agility_1', speedPct: 0.06 },
+  { id: 'agility_3', branch: 'agility', tier: 3, name: 'Phantom Blitz', description: '+8% Speed & +4% Strike Power', spCost: 2, requires: 'agility_2', speedPct: 0.08, damagePct: 0.04 },
+
+  { id: 'spirit_1', branch: 'spirit', tier: 1, name: 'Fighting Spirit', description: '+7% Special & Finisher Power', spCost: 1, specialPct: 0.07 },
+  { id: 'spirit_2', branch: 'spirit', tier: 2, name: 'Rage Conduit', description: '+10% Special & Rage Surge', spCost: 1, requires: 'spirit_1', specialPct: 0.1 },
+  { id: 'spirit_3', branch: 'spirit', tier: 3, name: 'Iron Sovereign Soul', description: '+15% Finisher Power & +15 HP', spCost: 2, requires: 'spirit_2', specialPct: 0.15, maxHpBonus: 15 },
+];
+
+export const BATTLE_PASS_PREMIUM_GEM_COST = 25;
+
+export interface BattlePassReward {
+  label: string;
+  gold?: number;
+  gems?: number;
+  points?: number;
+  tickets?: number;
+  skillPoints?: number;
+  cosmeticId?: string;
+}
+
+export interface BattlePassTier {
+  tier: number;
+  xpRequired: number;
+  freeReward: BattlePassReward;
+  paidReward: BattlePassReward;
+}
+
+export const BATTLE_PASS_TIERS: BattlePassTier[] = Array.from({ length: 15 }, (_, idx) => {
+  const tier = idx + 1;
+  const paidCosmetics: Record<number, string> = {
+    3: 'gloves_flame_wraps',
+    6: 'mask_shinobi_wrap',
+    9: 'acc_crimson_scarf',
+    12: 'outfit_cyber_cobalt',
+    15: 'vfx_phantom_crimson',
+  };
+  const freeReward: BattlePassReward =
+    tier % 5 === 0
+      ? { label: `+${tier * 40} Gold & +3 Gems`, gold: tier * 40, gems: 3, skillPoints: 1 }
+      : tier % 3 === 0
+        ? { label: '+1 Spin Ticket & +120 Gold', gold: 120, tickets: 1 }
+        : { label: `+${80 + tier * 15} Gold & +1 SP`, gold: 80 + tier * 15, skillPoints: 1 };
+
+  const cosmeticId = paidCosmetics[tier];
+  const paidReward: BattlePassReward = cosmeticId
+    ? { label: 'Exclusive Skin + 5 Gems', cosmeticId, gems: 5, gold: 150 }
+    : tier % 2 === 0
+      ? { label: '+6 Gems & +2 Skill Points', gems: 6, skillPoints: 2 }
+      : { label: '+250 Gold & +2 Spin Tickets', gold: 250, tickets: 2, points: 200 };
+
+  return {
+    tier,
+    xpRequired: tier * 120,
+    freeReward,
+    paidReward,
+  };
+});
+
+export interface WeeklyMissionDef {
+  id: string;
+  title: string;
+  description: string;
+  metric: 'matchesWeek' | 'winsWeek' | 'storyStageCleared' | 'totalWins';
+  target: number;
+  rewardGold: number;
+  rewardGems: number;
+  rewardSkillPoints: number;
+  rewardBpXp: number;
+}
+
+export const WEEKLY_MISSIONS: WeeklyMissionDef[] = [
+  { id: 'wk_bouts_10', title: 'Weekly Iron Circuit', description: 'Complete 10 matches across any mode this week.', metric: 'matchesWeek', target: 10, rewardGold: 400, rewardGems: 8, rewardSkillPoints: 2, rewardBpXp: 180 },
+  { id: 'wk_wins_6', title: 'Apex Weekly Victories', description: 'Win 6 matches across any world arena this week.', metric: 'winsWeek', target: 6, rewardGold: 520, rewardGems: 12, rewardSkillPoints: 3, rewardBpXp: 240 },
+  { id: 'wk_story_10', title: 'World Saga Climber', description: 'Clear at least 10 stages in 100-Stage Story Mode.', metric: 'storyStageCleared', target: 10, rewardGold: 600, rewardGems: 15, rewardSkillPoints: 4, rewardBpXp: 300 },
+];
+
 

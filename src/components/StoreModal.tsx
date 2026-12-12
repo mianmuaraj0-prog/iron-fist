@@ -7,6 +7,7 @@ import {
   Lock,
   MapPin,
   Repeat,
+  Search,
   ShoppingBag,
   Sparkles,
   Star,
@@ -19,15 +20,22 @@ import {
   COSMETIC_ITEMS,
   CURRENCY_EXCHANGE_OFFERS,
   CosmeticSlot,
-  FIGHTER_UNLOCK_INFO,
   STAGE_UNLOCK_INFO,
+  getFighterUnlockInfo,
 } from '../game/catalog';
-import { FIGHTERS, STAGES, StageId, TOURNAMENTS } from '../game/fighters';
+import {
+  FIGHTERS,
+  type FighterRegion,
+  STAGES,
+  StageId,
+  TOURNAMENTS,
+} from '../game/fighters';
 import {
   PlayerProgress,
   getEquippedCosmetics,
   xpForNextLevel,
 } from '../game/storage';
+import { FighterAvatar } from './FighterAvatar';
 
 interface StoreModalProps {
   progress: PlayerProgress;
@@ -45,10 +53,19 @@ interface StoreModalProps {
 
 type StoreTab = 'currency' | 'fighters' | 'stages' | 'tournaments' | CosmeticSlot;
 
+const REGIONS: Array<'All' | FighterRegion> = [
+  'All',
+  'East Asia',
+  'South Asia',
+  'Europe',
+  'Americas',
+  'Middle East & Africa',
+];
+
 const TABS: Array<{ id: StoreTab; label: string }> = [
   { id: 'currency', label: 'Currency & Boosts' },
-  { id: 'fighters', label: 'Fighters' },
-  { id: 'stages', label: 'World Arenas' },
+  { id: 'fighters', label: '52 Fighters' },
+  { id: 'stages', label: '14 Arenas' },
   { id: 'tournaments', label: 'Tournaments' },
   { id: 'outfit', label: 'Outfits' },
   { id: 'gloves', label: 'Gloves' },
@@ -73,8 +90,20 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<StoreTab>('fighters');
+  const [fighterRegion, setFighterRegion] = useState<'All' | FighterRegion>('All');
+  const [fighterSearch, setFighterSearch] = useState('');
   const activeFighter = FIGHTERS.find((f) => f.id === activeFighterId) || FIGHTERS[0];
   const equipped = getEquippedCosmetics(progress, activeFighter.id);
+  const qLower = fighterSearch.trim().toLowerCase();
+  const filteredFighters = FIGHTERS.filter((f) => {
+    const matchRegion = fighterRegion === 'All' || f.region === fighterRegion;
+    const matchSearch =
+      !qLower ||
+      f.name.toLowerCase().includes(qLower) ||
+      f.styleLabel.toLowerCase().includes(qLower) ||
+      f.origin.toLowerCase().includes(qLower);
+    return matchRegion && matchSearch;
+  });
 
   const isCosmeticTab =
     tab !== 'currency' && tab !== 'fighters' && tab !== 'stages' && tab !== 'tournaments';
@@ -83,8 +112,8 @@ export const StoreModal: React.FC<StoreModalProps> = ({
   const xpNeeded = xpForNextLevel(progress.level);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-5 bg-black/80">
-      <div className="w-full max-w-5xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-4 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-5 bg-black/80">
+      <div className="w-full max-w-5xl bg-[#0b0e17] border border-amber-400/35 rounded-xl p-3.5 sm:p-6 shadow-2xl max-h-[90vh] flex flex-col animate-modal-enter overflow-hidden">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -96,7 +125,7 @@ export const StoreModal: React.FC<StoreModalProps> = ({
                 IRON ARMORY &amp; GLOBAL STORE
               </h2>
               <p className="text-xs text-stone-400">
-                Unlock fighters, world stages, tournaments &amp; equip 3D gear on {activeFighter.name}
+                Unlock 52 fighters, 14 world arenas &amp; cosmetic gear for {activeFighter.name}
               </p>
             </div>
           </div>
@@ -129,13 +158,13 @@ export const StoreModal: React.FC<StoreModalProps> = ({
         {isCosmeticTab && (
           <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 border-b border-white/10 text-xs">
             <span className="text-stone-400 font-semibold">Customizing Fighter:</span>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
               {FIGHTERS.filter((f) => progress.unlockedFighters.includes(f.id)).map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => onSelectActiveFighter(f.id)}
-                  className={`px-2.5 py-1 rounded font-display font-bold transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 rounded font-display font-bold whitespace-nowrap transition-colors cursor-pointer ${
                     f.id === activeFighter.id
                       ? 'bg-amber-500 text-stone-950'
                       : 'bg-white/5 text-stone-300 hover:bg-white/15'
@@ -280,104 +309,127 @@ export const StoreModal: React.FC<StoreModalProps> = ({
           )}
 
           {tab === 'fighters' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {FIGHTERS.map((fighter) => {
-                const unlocked = progress.unlockedFighters.includes(fighter.id);
-                const info = FIGHTER_UNLOCK_INFO[fighter.id] || {
-                  costGold: 0,
-                  costPoints: 0,
-                  costGems: 0,
-                  requiredLevel: 1,
-                };
-                const canGold = progress.coins >= info.costGold;
-                const canPoints = progress.points >= info.costPoints;
-                const canGems = progress.gems >= info.costGems;
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+                  {REGIONS.map((reg) => (
+                    <button
+                      key={reg}
+                      type="button"
+                      onClick={() => setFighterRegion(reg)}
+                      className={`px-2.5 py-1 rounded text-[11px] font-display font-bold whitespace-nowrap cursor-pointer ${
+                        fighterRegion === reg
+                          ? 'bg-amber-500 text-stone-950'
+                          : 'bg-white/5 text-stone-300 hover:text-white'
+                      }`}
+                    >
+                      {reg}
+                    </button>
+                  ))}
+                </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={fighterSearch}
+                    onChange={(e) => setFighterSearch(e.target.value)}
+                    placeholder="Filter 52 fighters..."
+                    className="min-h-[34px] w-44 pl-8 pr-2.5 rounded bg-[#121625] border border-white/15 text-xs text-white"
+                  />
+                </div>
+              </div>
 
-                return (
-                  <div
-                    key={fighter.id}
-                    className={`rounded-lg border p-3 flex flex-col justify-between bg-[#121624] ${
-                      unlocked ? 'border-emerald-500/40' : 'border-white/12'
-                    }`}
-                  >
-                    <div>
-                      <div className="relative rounded-md overflow-hidden aspect-[4/3] bg-[#090b12] mb-2.5">
-                        <img
-                          src={fighter.portraitUrl}
-                          alt={fighter.name}
-                          referrerPolicy="no-referrer"
-                          className={`w-full h-full object-cover object-top ${
-                            unlocked ? '' : 'brightness-75'
-                          }`}
-                        />
-                        <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-semibold text-stone-200">
-                          {fighter.region}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {filteredFighters.map((fighter) => {
+                  const unlocked = progress.unlockedFighters.includes(fighter.id);
+                  const info = getFighterUnlockInfo(fighter.id);
+                  const canGold = progress.coins >= info.costGold;
+                  const canPoints = progress.points >= info.costPoints;
+                  const canGems = progress.gems >= info.costGems;
+
+                  return (
+                    <div
+                      key={fighter.id}
+                      className={`rounded-lg border p-3 flex flex-col justify-between bg-[#121624] ${
+                        unlocked ? 'border-emerald-500/40' : 'border-white/12'
+                      }`}
+                    >
+                      <div>
+                        <div className="relative rounded-md overflow-hidden aspect-[4/3] bg-[#090b12] mb-2.5">
+                          <FighterAvatar
+                            fighter={fighter}
+                            grayscale={!unlocked}
+                            className="w-full h-full"
+                          />
+                          <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[10px] font-semibold text-stone-200">
+                            {fighter.region}
+                          </div>
+                          <div className="absolute top-2 right-2">
+                            {unlocked ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-stone-950">
+                                <Check className="w-3 h-3" /> UNLOCKED
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/80 border border-amber-400/50 text-[10px] font-bold text-amber-300">
+                                <Lock className="w-3 h-3" /> LOCKED
+                              </span>
+                            )}
+                          </div>
                         </div>
-                        <div className="absolute top-2 right-2">
-                          {unlocked ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/90 text-[10px] font-bold text-stone-950">
-                              <Check className="w-3 h-3" /> UNLOCKED
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-black/80 border border-amber-400/50 text-[10px] font-bold text-amber-300">
-                              <Lock className="w-3 h-3" /> LOCKED
-                            </span>
-                          )}
+                        <h3 className="font-display font-bold text-base text-white">
+                          {fighter.name}
+                        </h3>
+                        <div className="text-[11px] text-amber-300 mb-1">
+                          {fighter.styleLabel} · {fighter.origin}
                         </div>
+                        <p className="text-[11px] text-stone-400 line-clamp-2 mb-3">
+                          {fighter.bio}
+                        </p>
                       </div>
-                      <h3 className="font-display font-bold text-base text-white">
-                        {fighter.name}
-                      </h3>
-                      <div className="text-[11px] text-amber-300 mb-1">
-                        {fighter.styleLabel} · {fighter.origin}
-                      </div>
-                      <p className="text-[11px] text-stone-400 line-clamp-2 mb-3">
-                        {fighter.bio}
-                      </p>
+
+                      {unlocked ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectActiveFighter(fighter.id);
+                            setTab('outfit');
+                          }}
+                          className="w-full min-h-[38px] rounded-md bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        >
+                          Customize Gear
+                        </button>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <button
+                            type="button"
+                            disabled={!canGold}
+                            onClick={() => onBuyFighter(fighter.id, 'gold')}
+                            className="min-h-[38px] px-1.5 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            {info.costGold}G
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canPoints}
+                            onClick={() => onBuyFighter(fighter.id, 'points')}
+                            className="min-h-[38px] px-1.5 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            {info.costPoints}P
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!canGems}
+                            onClick={() => onBuyFighter(fighter.id, 'gems')}
+                            className="min-h-[38px] px-1.5 rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
+                          >
+                            {info.costGems} Gem
+                          </button>
+                        </div>
+                      )}
                     </div>
-
-                    {unlocked ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectActiveFighter(fighter.id);
-                          setTab('outfit');
-                        }}
-                        className="w-full min-h-[38px] rounded-md bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
-                      >
-                        Customize Gear
-                      </button>
-                    ) : (
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <button
-                          type="button"
-                          disabled={!canGold}
-                          onClick={() => onBuyFighter(fighter.id, 'gold')}
-                          className="min-h-[38px] px-1.5 rounded-md bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
-                        >
-                          {info.costGold}G
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canPoints}
-                          onClick={() => onBuyFighter(fighter.id, 'points')}
-                          className="min-h-[38px] px-1.5 rounded-md bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
-                        >
-                          {info.costPoints}P
-                        </button>
-                        <button
-                          type="button"
-                          disabled={!canGems}
-                          onClick={() => onBuyFighter(fighter.id, 'gems')}
-                          className="min-h-[38px] px-1.5 rounded-md bg-cyan-400 hover:bg-cyan-300 disabled:opacity-40 disabled:cursor-not-allowed text-stone-950 font-bold text-[11px] cursor-pointer"
-                        >
-                          {info.costGems} Gem
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           )}
 

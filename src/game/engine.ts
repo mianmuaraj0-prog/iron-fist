@@ -31,9 +31,42 @@ const DEFAULT_COMBAT_MODIFIERS: FighterCombatModifiers = {
 };
 
 export type GameScreenMode = 'title' | 'select' | 'playing';
-export type PlayMode = 'arcade' | 'versus' | 'practice' | 'tournament';
+export type PlayMode =
+  | 'story'
+  | 'career'
+  | 'tournament'
+  | 'survival'
+  | 'ranked'
+  | 'custom'
+  | 'training';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export type RoundPhase = 'intro' | 'fight' | 'ko' | 'roundEnd' | 'matchEnd';
+
+export interface NetFighterState {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  hp: number;
+  maxHp: number;
+  rageMeter: number;
+  roundsWon: number;
+  guarding: boolean;
+  moveId: MoveId | null;
+  moveTimer: number;
+}
+
+export interface NetCombatFrame {
+  roundNumber: number;
+  timer: number;
+  phase: RoundPhase;
+  winnerSide: 0 | 1 | 2;
+  bannerText: string;
+  p1: NetFighterState;
+  p2: NetFighterState;
+}
 
 export interface FighterHudSnapshot {
   id: string;
@@ -82,6 +115,7 @@ export interface BattleHudSnapshot {
   matchCountersLanded: number;
   matchFinishersLanded: number;
   pickupToast: string;
+  survivalWave: number;
 }
 
 interface FighterRuntime {
@@ -174,6 +208,10 @@ const STAGE_LIGHTING: Record<
   dojo: { hemiSky: 0xfde68a, hemiGround: 0x291509, keyColor: 0xfffbeb, keyInt: 2.5, rimColor: 0xf59e0b, rimInt: 1.65, exposure: 1.18, bloomStrength: 0.2 },
   cricketground: { hemiSky: 0xbfdbfe, hemiGround: 0x052e16, keyColor: 0xffffff, keyInt: 2.8, rimColor: 0x60a5fa, rimInt: 1.7, exposure: 1.24, bloomStrength: 0.22 },
   stadium: { hemiSky: 0xfef08a, hemiGround: 0x064e3b, keyColor: 0xffffff, keyInt: 2.85, rimColor: 0xfacc15, rimInt: 1.85, exposure: 1.25, bloomStrength: 0.24 },
+  mountain: { hemiSky: 0xbae6fd, hemiGround: 0x1e293b, keyColor: 0xf8fafc, keyInt: 2.65, rimColor: 0x60a5fa, rimInt: 1.8, exposure: 1.2, bloomStrength: 0.22 },
+  snow: { hemiSky: 0xe0f2fe, hemiGround: 0x334155, keyColor: 0xffffff, keyInt: 2.75, rimColor: 0x7dd3fc, rimInt: 1.9, exposure: 1.18, bloomStrength: 0.24 },
+  underground: { hemiSky: 0xfde68a, hemiGround: 0x18181b, keyColor: 0xffedd5, keyInt: 2.35, rimColor: 0xf59e0b, rimInt: 1.95, exposure: 1.16, bloomStrength: 0.26 },
+  futuristic: { hemiSky: 0xc4b5fd, hemiGround: 0x090514, keyColor: 0xe0f2fe, keyInt: 2.35, rimColor: 0xc084fc, rimInt: 2.3, exposure: 1.22, bloomStrength: 0.34 },
 };
 
 const ARENA_RADIUS = 8.4;
@@ -250,8 +288,23 @@ export class FightingGameEngine {
   private slashArcGeo: THREE.BufferGeometry;
 
   private screenMode: GameScreenMode = 'title';
-  private playMode: PlayMode = 'arcade';
+  private playMode: PlayMode = 'story';
   private difficulty: Difficulty = 'normal';
+  private customVsCpu = true;
+  private overrideTimerSeconds: number | null = null;
+  private aiAggressionScale = 1.0;
+  private matchSubtitle = '';
+  private survivalWave = 1;
+  private onlineRole: 'off' | 'host' | 'guest' = 'off';
+  private onOnlineStateSync?: (frame: NetCombatFrame) => void;
+  private onGuestInputSync?: (
+    pkt: { type: 'move'; moveX: number; crouch: boolean; guard: boolean } | { type: 'action'; action: string },
+  ) => void;
+  private remoteMoveX = 0;
+  private remoteCrouch = false;
+  private remoteGuard = false;
+  private guestMoveSentAt = 0;
+  private netSyncAccum = 0;
   private paused = false;
 
   private roundNumber = 1;
@@ -292,9 +345,11 @@ export class FightingGameEngine {
 
   private resolvedQuality: 'low' | 'medium' | 'high' = 'high';
   private useComposer = true;
+  private targetFpsMode: '60' | '120' = '120';
 
   private frameId = 0;
   private lastTime = performance.now();
+  private lastRenderTickMs = 0;
   private elapsed = 0;
   private fpsAccumTime = 0;
   private fpsFrames = 0;
@@ -692,6 +747,10 @@ export class FightingGameEngine {
     this.emitHud();
   }
 
+  public setTargetFpsMode(mode: '60' | '120') {
+    this.targetFpsMode = mode;
+  }
+
   public startMatch(
     playMode: PlayMode,
     difficulty: Difficulty,
@@ -703,9 +762,35 @@ export class FightingGameEngine {
     p2Cosmetics: EquippedCosmetics = {},
     p1Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
     p2Modifiers: FighterCombatModifiers = DEFAULT_COMBAT_MODIFIERS,
+    matchOpts?: {
+      customVsCpu?: boolean;
+      overrideTimerSeconds?: number;
+      aiAggressionScale?: number;
+      matchSubtitle?: string;
+      survivalWave?: number;
+      onlineRole?: 'off' | 'host' | 'guest';
+      onOnlineStateSync?: (frame: NetCombatFrame) => void;
+      onGuestInputSync?: (
+        pkt:
+          | { type: 'move'; moveX: number; crouch: boolean; guard: boolean }
+          | { type: 'action'; action: string },
+      ) => void;
+    },
   ) {
     this.playMode = playMode;
     this.difficulty = difficulty;
+    this.customVsCpu = matchOpts?.customVsCpu ?? (playMode !== 'custom');
+    this.overrideTimerSeconds = matchOpts?.overrideTimerSeconds ?? null;
+    this.aiAggressionScale = matchOpts?.aiAggressionScale ?? 1.0;
+    this.matchSubtitle = matchOpts?.matchSubtitle ?? '';
+    this.survivalWave = matchOpts?.survivalWave ?? 1;
+    this.onlineRole = matchOpts?.onlineRole ?? 'off';
+    this.onOnlineStateSync = matchOpts?.onOnlineStateSync;
+    this.onGuestInputSync = matchOpts?.onGuestInputSync;
+    this.remoteMoveX = 0;
+    this.remoteCrouch = false;
+    this.remoteGuard = false;
+
     this.setStage(stageId);
     this.setFighters(p1Id, p2Id, p1Cosmetics, p2Cosmetics, p1Modifiers, p2Modifiers);
     this.p1.roundsWon = 0;
@@ -735,11 +820,103 @@ export class FightingGameEngine {
     soundEngine.playRoundStart();
   }
 
+  public advanceSurvivalWave(
+    nextOpponentId: string,
+    nextStageId: StageId,
+    nextWave: number,
+    p1Modifiers: FighterCombatModifiers,
+    p1Cosmetics: EquippedCosmetics,
+  ) {
+    this.survivalWave = nextWave;
+    const savedHpPct = Math.min(1, Math.max(0.28, this.p1.hp / this.p1.maxHp + 0.25));
+    const savedRage = this.p1.rageMeter;
+    const oppMod: FighterCombatModifiers = {
+      damageMult: 0.9 + nextWave * 0.05,
+      speedMult: 0.96 + Math.min(0.25, nextWave * 0.015),
+      defenseMult: Math.max(0.7, 1 - nextWave * 0.02),
+      maxHpBonus: nextWave * 6,
+      specialMult: 1 + nextWave * 0.03,
+      powerRating: 1000 + nextWave * 45,
+    };
+    this.aiAggressionScale = Math.min(1.45, 0.85 + nextWave * 0.05);
+    this.setStage(nextStageId);
+    this.setFighters(this.p1.profile.id, nextOpponentId, p1Cosmetics, {}, p1Modifiers, oppMod);
+    this.p1.roundsWon = 0;
+    this.p2.roundsWon = 0;
+    this.startRound(nextWave);
+    this.p1.hp = Math.round(this.p1.maxHp * savedHpPct);
+    this.p1.trailHp = this.p1.hp;
+    this.p1.rageMeter = savedRage;
+    soundEngine.playRoundStart();
+  }
+
   public setPaused(paused: boolean) {
     if (this.screenMode !== 'playing') return;
     this.paused = paused;
     this.heldKeys.clear();
     this.emitHud();
+  }
+
+  public exportNetState(): NetCombatFrame {
+    const pack = (f: FighterRuntime): NetFighterState => ({
+      x: Number(f.x.toFixed(3)),
+      y: Number(f.y.toFixed(3)),
+      z: Number(f.z.toFixed(3)),
+      vx: Number(f.vx.toFixed(2)),
+      vy: Number(f.vy.toFixed(2)),
+      facing: f.facing,
+      hp: Math.round(f.hp),
+      maxHp: f.maxHp,
+      rageMeter: Math.round(f.rageMeter),
+      roundsWon: f.roundsWon,
+      guarding: f.guarding,
+      moveId: f.activeMove ? f.activeMove.id : null,
+      moveTimer: Number(f.moveTimer.toFixed(3)),
+    });
+    return {
+      roundNumber: this.roundNumber,
+      timer: Math.ceil(this.roundTimer),
+      phase: this.phase,
+      winnerSide: this.winnerSide,
+      bannerText: this.bannerText,
+      p1: pack(this.p1),
+      p2: pack(this.p2),
+    };
+  }
+
+  public applyNetFrame(frame: NetCombatFrame) {
+    if (this.onlineRole !== 'guest') return;
+    this.roundNumber = frame.roundNumber;
+    this.roundTimer = frame.timer;
+    this.phase = frame.phase;
+    this.winnerSide = frame.winnerSide;
+    this.bannerText = frame.bannerText;
+    const apply = (f: FighterRuntime, s: NetFighterState) => {
+      f.x = s.x;
+      f.y = s.y;
+      f.z = s.z;
+      f.vx = s.vx;
+      f.vy = s.vy;
+      f.facing = s.facing;
+      f.hp = s.hp;
+      f.maxHp = s.maxHp;
+      f.rageMeter = s.rageMeter;
+      f.roundsWon = s.roundsWon;
+      f.guarding = s.guarding;
+      f.activeMove = s.moveId ? f.profile.moves[s.moveId] : null;
+      f.moveTimer = s.moveTimer;
+      f.rig.root.position.set(f.x, f.y, f.z);
+      f.rig.root.rotation.y = f.facing === 1 ? Math.PI / 2 : -Math.PI / 2;
+    };
+    apply(this.p1, frame.p1);
+    apply(this.p2, frame.p2);
+    this.emitHud();
+  }
+
+  public applyRemoteMoveState(moveX: number, crouch: boolean, guard: boolean) {
+    this.remoteMoveX = Math.max(-1, Math.min(1, moveX));
+    this.remoteCrouch = crouch;
+    this.remoteGuard = guard;
   }
 
   public triggerTouchAction(
@@ -758,6 +935,10 @@ export class FightingGameEngine {
       | 'finisher',
   ) {
     if (this.screenMode !== 'playing' || this.phase !== 'fight' || this.paused) return;
+    if (this.onlineRole === 'guest' && side === 1 && this.onGuestInputSync) {
+      this.onGuestInputSync({ type: 'action', action });
+      return;
+    }
     const f = side === 1 ? this.p1 : this.p2;
     const opp = side === 1 ? this.p2 : this.p1;
     if (action === 'jump') {
@@ -785,11 +966,22 @@ export class FightingGameEngine {
 
   private startRound(roundNum: number) {
     this.roundNumber = roundNum;
-    this.roundTimer = 60;
+    this.roundTimer = this.overrideTimerSeconds ?? (this.playMode === 'ranked' ? 99 : 60);
     this.phase = 'intro';
     this.phaseTimer = 1.45;
-    this.bannerText = this.playMode === 'practice' ? 'PRACTICE' : `ROUND ${roundNum}`;
-    this.bannerSubtext = this.playMode === 'tournament' ? 'CHAMPIONSHIP TOURNAMENT' : 'GET READY';
+    this.bannerText =
+      this.playMode === 'training'
+        ? 'TRAINING LAB'
+        : this.playMode === 'survival'
+          ? `WAVE ${this.survivalWave}`
+          : `ROUND ${roundNum}`;
+    this.bannerSubtext =
+      this.matchSubtitle ||
+      (this.playMode === 'tournament'
+        ? 'CHAMPIONSHIP TOURNAMENT'
+        : this.playMode === 'ranked'
+          ? 'FAIR-PLAY RANKED ARENA'
+          : 'GET READY');
     this.winnerSide = 0;
     this.hitstopTimer = 0;
     this.slowMoTimer = 0;
@@ -897,6 +1089,11 @@ export class FightingGameEngine {
     const tick = () => {
       if (this.disposed) return;
       const now = performance.now();
+      if (this.targetFpsMode === '60' && now - this.lastRenderTickMs < 15.2) {
+        this.frameId = requestAnimationFrame(tick);
+        return;
+      }
+      this.lastRenderTickMs = now;
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
@@ -904,7 +1101,7 @@ export class FightingGameEngine {
       this.fpsAccumTime += rawDt;
       this.fpsFrames += 1;
       if (this.fpsAccumTime >= 0.5) {
-        this.currentFps = Math.min(120, Math.round(this.fpsFrames / this.fpsAccumTime));
+        this.currentFps = Math.min(144, Math.round(this.fpsFrames / this.fpsAccumTime));
         this.fpsAccumTime = 0;
         this.fpsFrames = 0;
       }
@@ -1057,10 +1254,28 @@ export class FightingGameEngine {
       this.slowMoTimer -= dt;
     }
 
+    if (this.onlineRole === 'guest') {
+      applyFighterPose(this.p1.rig, this.p1.activeMove ? this.p1.activeMove.animType : 'idle', this.elapsed, this.p1.moveTimer, dt, this.p1.profile.style, this.p1.guarding);
+      applyFighterPose(this.p2.rig, this.p2.activeMove ? this.p2.activeMove.animType : 'idle', this.elapsed, this.p2.moveTimer, dt, this.p2.profile.style, this.p2.guarding);
+      this.updateCamera(dt);
+      this.justPressedQueue.length = 0;
+      return;
+    }
+
     this.updateRoundState(dt);
     this.processPlayerInputs(simDt);
 
-    if ((this.playMode === 'arcade' || this.playMode === 'tournament') && this.phase === 'fight') {
+    const runCpuAi =
+      this.onlineRole === 'off' &&
+      this.phase === 'fight' &&
+      (this.playMode === 'story' ||
+        this.playMode === 'career' ||
+        this.playMode === 'tournament' ||
+        this.playMode === 'survival' ||
+        this.playMode === 'ranked' ||
+        (this.playMode === 'custom' && this.customVsCpu));
+
+    if (runCpuAi) {
       this.updateAI(simDt);
     }
 
@@ -1069,6 +1284,14 @@ export class FightingGameEngine {
     this.resolveFighterSeparation();
     this.checkCombatHits(this.p1, this.p2);
     this.checkCombatHits(this.p2, this.p1);
+
+    if (this.onlineRole === 'host' && this.onOnlineStateSync) {
+      this.netSyncAccum += dt;
+      if (this.netSyncAccum >= 0.033) {
+        this.netSyncAccum = 0;
+        this.onOnlineStateSync(this.exportNetState());
+      }
+    }
 
     if (this.phase === 'fight') {
       const intense =
@@ -1113,7 +1336,7 @@ export class FightingGameEngine {
       this.emitHud();
     }
 
-    if (this.playMode === 'practice' && this.phase === 'fight') {
+    if (this.playMode === 'training' && this.phase === 'fight') {
       if (this.p2.hitstunTimer <= 0 && !this.p2.juggled && this.p2.hp < this.p2.maxHp) {
         this.practiceHealTimer += dt;
         if (this.practiceHealTimer > 1.2) {
@@ -1155,15 +1378,16 @@ export class FightingGameEngine {
     }
 
     if (this.phase === 'fight') {
-      if (this.playMode !== 'practice') {
+      if (this.playMode !== 'training') {
         this.roundTimer = Math.max(0, this.roundTimer - dt);
       }
 
       if (this.p1.hp <= 0 || this.p2.hp <= 0) {
         this.phase = 'ko';
+        const roundsNeeded = this.playMode === 'survival' ? 1 : 2;
         const isFinalRound =
-          (this.p2.hp <= 0 && this.p1.roundsWon + 1 >= 2) ||
-          (this.p1.hp <= 0 && this.p2.roundsWon + 1 >= 2);
+          (this.p2.hp <= 0 && this.p1.roundsWon + 1 >= roundsNeeded) ||
+          (this.p1.hp <= 0 && this.p2.roundsWon + 1 >= roundsNeeded);
         this.phaseTimer = isFinalRound ? 2.45 : 2.05;
         this.slowMoTimer = isFinalRound ? 1.65 : 0.95;
         this.slowMoScale = isFinalRound ? 0.16 : 0.25;
@@ -1221,16 +1445,19 @@ export class FightingGameEngine {
 
     if (this.phase === 'ko' || this.phase === 'roundEnd') {
       this.phaseTimer -= dt;
+      const roundsNeeded = this.playMode === 'survival' ? 1 : 2;
       if (this.phaseTimer <= 0) {
-        if (this.p1.roundsWon >= 2 || this.p2.roundsWon >= 2) {
+        if (this.p1.roundsWon >= roundsNeeded || this.p2.roundsWon >= roundsNeeded) {
           this.phase = 'matchEnd';
-          const champ = this.p1.roundsWon >= 2 ? this.p1 : this.p2;
+          const champ = this.p1.roundsWon >= roundsNeeded ? this.p1 : this.p2;
           this.winnerSide = champ.side;
           this.bannerText = `${champ.profile.name} WINS`;
           this.bannerSubtext =
             this.playMode === 'tournament'
               ? 'TOURNAMENT BOUT SECURED'
-              : 'KING OF THE IRON ARENA';
+              : this.playMode === 'survival'
+                ? `SURVIVAL WAVE ${this.survivalWave} CLEARED`
+                : 'KING OF THE IRON ARENA';
           soundEngine.playVictory();
           this.emitHud();
         } else {
@@ -1258,7 +1485,33 @@ export class FightingGameEngine {
 
   private processPlayerInputs(dt: number) {
     if (this.phase !== 'fight') return;
-    const singlePlayer = this.playMode !== 'versus';
+
+    if (this.onlineRole === 'guest') {
+      const keyMoveX =
+        (this.isHeld(['KeyD', 'ArrowRight']) ? 1 : 0) - (this.isHeld(['KeyA', 'ArrowLeft']) ? 1 : 0);
+      const moveX = Math.abs(this.touchMoveX) > 0.05 ? this.touchMoveX : keyMoveX;
+      const crouch = this.isHeld(['KeyS', 'ArrowDown']) || this.touchCrouch;
+      const guard = this.isHeld(['ShiftLeft', 'KeyB']) || this.touchGuard;
+      const now = performance.now();
+      if (this.onGuestInputSync && now - this.guestMoveSentAt >= 33) {
+        this.guestMoveSentAt = now;
+        this.onGuestInputSync({ type: 'move', moveX, crouch, guard });
+      }
+      const sendAct = (action: string) => this.onGuestInputSync?.({ type: 'action', action });
+      if (this.consumeJustPressed(['Space'])) sendAct('jump');
+      else if (this.consumeJustPressed(['KeyH'])) sendAct('finisher');
+      else if (this.consumeJustPressed(['KeyR'])) sendAct('counter');
+      else if (this.consumeJustPressed(['KeyE', 'KeyF'])) sendAct('throw');
+      else if (this.consumeJustPressed(['KeyI', 'KeyQ'])) sendAct('special');
+      else if (this.consumeJustPressed(['KeyJ', 'KeyZ'])) sendAct('lp');
+      else if (this.consumeJustPressed(['KeyU', 'KeyX'])) sendAct('rp');
+      else if (this.consumeJustPressed(['KeyK', 'KeyC'])) sendAct('lk');
+      else if (this.consumeJustPressed(['KeyL', 'KeyV'])) sendAct('rk');
+      return;
+    }
+
+    const isLocal2P = this.playMode === 'custom' && !this.customVsCpu && this.onlineRole === 'off';
+    const singlePlayer = !isLocal2P;
 
     const p1Left = singlePlayer ? ['KeyA', 'ArrowLeft'] : ['KeyA'];
     const p1Right = singlePlayer ? ['KeyD', 'ArrowRight'] : ['KeyD'];
@@ -1284,7 +1537,23 @@ export class FightingGameEngine {
       finisherMove: singlePlayer ? ['KeyH'] : ['KeyH'],
     });
 
-    if (this.playMode === 'versus') {
+    if (this.onlineRole === 'host') {
+      const f = this.p2;
+      const canAct =
+        f.hitstunTimer <= 0 &&
+        f.blockstunTimer <= 0 &&
+        f.knockdownTimer <= 0 &&
+        f.thrownTimer <= 0 &&
+        !f.juggled;
+      const holdingBack = this.remoteMoveX !== 0 && Math.sign(this.remoteMoveX) === -f.facing;
+      f.guarding = canAct && !f.activeMove && f.y <= 0.02 && (holdingBack || this.remoteGuard);
+      if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0) {
+        const speedMult = holdingBack ? 0.75 : 1.0;
+        const targetVx = this.remoteMoveX * f.profile.walkSpeed * f.modifiers.speedMult * speedMult;
+        f.vx = THREE.MathUtils.damp(f.vx, targetVx, 18, dt);
+      }
+      void this.remoteCrouch;
+    } else if (isLocal2P) {
       this.applyControlToFighter(this.p2, this.p1, dt, {
         left: ['ArrowLeft'],
         right: ['ArrowRight'],
@@ -1504,9 +1773,13 @@ export class FightingGameEngine {
     const dz = Math.abs(pl.z - ai.z);
 
     const reactionScale =
-      this.difficulty === 'easy' ? 1.5 : this.difficulty === 'normal' ? 1.0 : 0.65;
-    const aggro =
-      this.difficulty === 'easy' ? 0.38 : this.difficulty === 'normal' ? 0.65 : 0.85;
+      (this.difficulty === 'easy' ? 1.5 : this.difficulty === 'normal' ? 1.0 : 0.65) /
+      Math.max(0.6, this.aiAggressionScale);
+    const aggro = Math.min(
+      0.95,
+      (this.difficulty === 'easy' ? 0.38 : this.difficulty === 'normal' ? 0.65 : 0.85) *
+        this.aiAggressionScale,
+    );
 
     ai.aiDecisionTimer -= dt;
     if (ai.aiDecisionTimer <= 0) {
@@ -2301,6 +2574,7 @@ export class FightingGameEngine {
       matchCountersLanded: this.matchCountersLanded,
       matchFinishersLanded: this.matchFinishersLanded,
       pickupToast: this.pickupToast,
+      survivalWave: this.survivalWave,
     });
   }
 

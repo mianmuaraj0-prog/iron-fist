@@ -630,6 +630,81 @@ export function createArenaTextures(stageId: StageId, maxAnisotropy: number) {
     ctx.beginPath();
     ctx.arc(512, 512, 390, 0, Math.PI * 2);
     ctx.stroke();
+  } else if (stageId === 'mountain') {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 1200; i++) {
+      const px = hash2D(i, 11) * size;
+      const py = hash2D(i, 19) * size;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(226, 232, 240, 0.25)' : 'rgba(15, 23, 42, 0.28)';
+      ctx.fillRect(px, py, 9, 6);
+    }
+    ctx.strokeStyle = 'rgba(96, 165, 250, 0.52)';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.arc(512, 512, 372, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'snow') {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(0, 0, size, size);
+    const iceGrad = ctx.createRadialGradient(512, 512, 60, 512, 512, 512);
+    iceGrad.addColorStop(0, '#e0f2fe');
+    iceGrad.addColorStop(0.65, '#bae6fd');
+    iceGrad.addColorStop(1, '#64748b');
+    ctx.fillStyle = iceGrad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(512, 512, 368, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (stageId === 'underground') {
+    ctx.fillStyle = '#1f1d24';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 6;
+    for (let i = 0; i <= size; i += 128) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
+    ctx.setLineDash([24, 14]);
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(512, 512, 372, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  } else if (stageId === 'futuristic') {
+    ctx.fillStyle = '#090a1f';
+    ctx.fillRect(0, 0, size, size);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.34)';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= size; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.arc(512, 512, 372, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.75)';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(512, 512, 215, 0, Math.PI * 2);
+    ctx.stroke();
   } else {
     // dojo — warm polished hinoki wood planks
     ctx.fillStyle = '#5c3a21';
