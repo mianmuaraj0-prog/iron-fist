@@ -1218,17 +1218,17 @@ export class FightingGameEngine {
     }
 
     if (this.screenMode === 'select') {
-      this.targetFov = 38;
+      this.targetFov = 36;
       if (Math.abs(this.camera.fov - this.targetFov) > 0.03) {
         this.camera.fov = THREE.MathUtils.damp(this.camera.fov, this.targetFov, 7, dt);
         this.camera.updateProjectionMatrix();
       }
-      _camPos.set(0, 1.85, 5.85);
+      _camPos.set(0, 1.56, 4.95);
       this.camera.position.lerp(_camPos, 1 - Math.exp(-6 * dt));
-      _lookTarget.set(0, 1.15, 0);
+      _lookTarget.set(0, 1.12, 0);
       this.camera.lookAt(_lookTarget);
-      this.p1.rig.root.position.set(-1.55, 0, 0.45);
-      this.p2.rig.root.position.set(1.55, 0, 0.45);
+      this.p1.rig.root.position.set(-1.42, 0, 0.52);
+      this.p2.rig.root.position.set(1.42, 0, 0.52);
       this.p1.rig.root.rotation.y = THREE.MathUtils.damp(this.p1.rig.root.rotation.y, 0.38, 10, dt);
       this.p2.rig.root.rotation.y = THREE.MathUtils.damp(this.p2.rig.root.rotation.y, -0.38, 10, dt);
       applyFighterPose(this.p1.rig, 'idle', this.elapsed, 0, dt, this.p1.profile.style, false);
@@ -2485,7 +2485,7 @@ export class FightingGameEngine {
 
     this.camZoomBoost = THREE.MathUtils.damp(this.camZoomBoost, 0, 4.2, dt);
     this.cinematicSweep = THREE.MathUtils.damp(this.cinematicSweep, 0, 3.6, dt);
-    const desiredDist = THREE.MathUtils.clamp(5.2 + sep * 0.72 - this.camZoomBoost, 3.55, 10.6);
+    const desiredDist = THREE.MathUtils.clamp(4.48 + sep * 0.68 - this.camZoomBoost, 3.25, 9.6);
 
     const anyHeavyActive =
       this.p1.activeMove?.soundWeight === 'electric' ||
@@ -2493,7 +2493,7 @@ export class FightingGameEngine {
       this.p1.activeMove?.soundWeight === 'launcher' ||
       this.p2.activeMove?.soundWeight === 'launcher';
     this.targetFov =
-      42 + (anyHeavyActive ? 3.2 : 0) + this.camZoomBoost * 2.2 - (this.phase === 'ko' ? 4.5 : 0);
+      40 + (anyHeavyActive ? 3.0 : 0) + this.camZoomBoost * 2.0 - (this.phase === 'ko' ? 4.5 : 0);
     if (Math.abs(this.camera.fov - this.targetFov) > 0.03) {
       this.camera.fov = THREE.MathUtils.damp(this.camera.fov, this.targetFov, 7, dt);
       this.camera.updateProjectionMatrix();
@@ -2501,12 +2501,12 @@ export class FightingGameEngine {
 
     const koOrbit = this.phase === 'ko' ? Math.sin(this.elapsed * 3.1) * 1.4 : 0;
     const dynamicDriftX =
-      Math.sin(this.elapsed * 0.42) * 0.24 +
+      Math.sin(this.elapsed * 0.42) * 0.22 +
       (this.p1.z - this.p2.z) * 0.14 +
       Math.sin(this.elapsed * 2.2) * this.cinematicSweep * 2.1 +
       koOrbit;
-    const lowAngleOffset = this.cinematicSweep * -0.45 - (this.phase === 'ko' ? 0.3 : 0);
-    _camTarget.set(midX + dynamicDriftX, midY + 0.5 + lowAngleOffset, midZ + desiredDist);
+    const lowAngleOffset = this.cinematicSweep * -0.42 - (this.phase === 'ko' ? 0.3 : 0);
+    _camTarget.set(midX + dynamicDriftX, midY + 0.38 + lowAngleOffset, midZ + desiredDist);
     this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, _camTarget.x, 8.5, dt);
     this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, _camTarget.y, 8.5, dt);
     this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, _camTarget.z, 8.5, dt);
