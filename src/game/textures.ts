@@ -70,6 +70,69 @@ function rgba(col: THREE.Color, alpha: number): string {
   return `rgba(${Math.round(col.r * 255)}, ${Math.round(col.g * 255)}, ${Math.round(col.b * 255)}, ${alpha})`;
 }
 
+let cachedSharedMaps: {
+  skinNormalMap: THREE.CanvasTexture;
+  skinRoughnessMap: THREE.CanvasTexture;
+  hairNormalMap: THREE.CanvasTexture;
+  fabricNormalMap: THREE.CanvasTexture;
+} | null = null;
+
+function getSharedBodyMaps(cappedAniso: number) {
+  if (cachedSharedMaps) return cachedSharedMaps;
+
+  const skinNormalMap = createNormalTexture(
+    128,
+    cappedAniso,
+    (u, v) =>
+      Math.sin(u * 170) * Math.cos(v * 170) * 0.024 +
+      (hash2D(Math.floor(u * 128), Math.floor(v * 128)) - 0.5) * 0.032 +
+      Math.sin(u * 34) * 0.018,
+    0.85,
+    1,
+  );
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = 128;
+  roughCanvas.height = 128;
+  const rCtx = roughCanvas.getContext('2d')!;
+  rCtx.fillStyle = 'rgb(148, 148, 148)';
+  rCtx.fillRect(0, 0, 128, 128);
+  const tZone = rCtx.createRadialGradient(64, 52, 8, 64, 58, 48);
+  tZone.addColorStop(0, 'rgba(98, 98, 98, 0.75)');
+  tZone.addColorStop(1, 'rgba(155, 155, 155, 0)');
+  rCtx.fillStyle = tZone;
+  rCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 400; i++) {
+    const px = hash2D(i, 8.3) * 128;
+    const py = hash2D(i, 2.9) * 128;
+    rCtx.fillStyle = i % 2 === 0 ? 'rgba(110,110,110,0.16)' : 'rgba(176,176,176,0.16)';
+    rCtx.fillRect(px, py, 2, 2);
+  }
+  const skinRoughnessMap = new THREE.CanvasTexture(roughCanvas);
+  skinRoughnessMap.anisotropy = cappedAniso;
+
+  const hairNormalMap = createNormalTexture(
+    128,
+    cappedAniso,
+    (u, v) => Math.sin(u * 140 + Math.sin(v * 8) * 1.5) * 0.14,
+    2.2,
+    2,
+  );
+
+  const fabricNormalMap = createNormalTexture(
+    128,
+    cappedAniso,
+    (u, v) =>
+      Math.sin(u * 108 * Math.PI) * Math.sin(v * 108 * Math.PI) * 0.14 +
+      Math.sin(v * 18 + u * 6) * 0.045,
+    2.2,
+    4,
+  );
+
+  cachedSharedMaps = { skinNormalMap, skinRoughnessMap, hairNormalMap, fabricNormalMap };
+  return cachedSharedMaps;
+}
+
 export function createFighterTextures(
   skinHex: string,
   topHex: string,
@@ -80,6 +143,7 @@ export function createFighterTextures(
   hairOverrideHex?: string,
 ): FighterTextureSet {
   const cappedAniso = Math.min(maxAnisotropy, 4);
+  const shared = getSharedBodyMaps(cappedAniso);
   const baseCol = new THREE.Color(skinHex);
   const shadowCol = baseCol.clone().multiplyScalar(0.72).lerp(new THREE.Color('#3b1812'), 0.14);
   const deepShadeCol = baseCol.clone().multiplyScalar(0.56).lerp(new THREE.Color('#2a100c'), 0.18);
@@ -155,38 +219,7 @@ export function createFighterTextures(
   skinMap.colorSpace = THREE.SRGBColorSpace;
   skinMap.anisotropy = cappedAniso;
 
-  // 2. Micro-pore Skin Normal Map (128x128)
-  const skinNormalMap = createNormalTexture(
-    128,
-    cappedAniso,
-    (u, v) =>
-      Math.sin(u * 170) * Math.cos(v * 170) * 0.024 +
-      (hash2D(Math.floor(u * 128), Math.floor(v * 128)) - 0.5) * 0.032 +
-      Math.sin(u * 34) * 0.018,
-    0.85,
-    1,
-  );
-
-  // 3. Natural Skin Roughness Map (slightly dewy athletic skin oil/sweat variation, never plastic)
-  const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = 128;
-  roughCanvas.height = 128;
-  const rCtx = roughCanvas.getContext('2d')!;
-  rCtx.fillStyle = 'rgb(148, 148, 148)'; // ~0.58 baseline skin roughness
-  rCtx.fillRect(0, 0, 128, 128);
-  const tZone = rCtx.createRadialGradient(64, 52, 8, 64, 58, 48);
-  tZone.addColorStop(0, 'rgba(98, 98, 98, 0.75)'); // ~0.38 natural forehead/nose/shoulder sheen
-  tZone.addColorStop(1, 'rgba(155, 155, 155, 0)');
-  rCtx.fillStyle = tZone;
-  rCtx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 400; i++) {
-    const px = hash2D(i, 8.3) * 128;
-    const py = hash2D(i, 2.9) * 128;
-    rCtx.fillStyle = i % 2 === 0 ? 'rgba(110,110,110,0.16)' : 'rgba(176,176,176,0.16)';
-    rCtx.fillRect(px, py, 2, 2);
-  }
-  const skinRoughnessMap = new THREE.CanvasTexture(roughCanvas);
-  skinRoughnessMap.anisotropy = cappedAniso;
+  const { skinNormalMap, skinRoughnessMap, hairNormalMap, fabricNormalMap } = shared;
 
   // 4. Photoreal Human Head / Face Texture (512x256 mapped seamlessly to sculpted Sphere UVs)
   // Front face center: u = 0.5 (cx = 512), v = 0.5 (cy = 256)
@@ -507,14 +540,6 @@ export function createFighterTextures(
   hairMap.repeat.set(3, 2);
   hairMap.anisotropy = cappedAniso;
 
-  const hairNormalMap = createNormalTexture(
-    128,
-    cappedAniso,
-    (u, v) => Math.sin(u * 140 + Math.sin(v * 8) * 1.5) * 0.14,
-    2.2,
-    2,
-  );
-
   // 7. Heavy Martial Arts Cotton / Compression Athletic Weave (256x256)
   const fabCanvas = document.createElement('canvas');
   fabCanvas.width = 256;
@@ -554,16 +579,6 @@ export function createFighterTextures(
   fabricMap.repeat.set(3, 3);
   fabricMap.anisotropy = cappedAniso;
 
-  const fabricNormalMap = createNormalTexture(
-    128,
-    cappedAniso,
-    (u, v) =>
-      Math.sin(u * 108 * Math.PI) * Math.sin(v * 108 * Math.PI) * 0.14 +
-      Math.sin(v * 18 + u * 6) * 0.045,
-    2.2,
-    4,
-  );
-
   // 8. Pebbled Leather / Taped Fight Wraps Texture (128x128)
   const lthCanvas = document.createElement('canvas');
   lthCanvas.width = 128;
@@ -597,14 +612,10 @@ export function createFighterTextures(
     leatherMap,
     dispose: () => {
       skinMap.dispose();
-      skinNormalMap.dispose();
-      skinRoughnessMap.dispose();
       faceMap.dispose();
       eyeMap.dispose();
       hairMap.dispose();
-      hairNormalMap.dispose();
       fabricMap.dispose();
-      fabricNormalMap.dispose();
       leatherMap.dispose();
     },
   };

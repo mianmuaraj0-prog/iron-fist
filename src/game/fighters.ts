@@ -118,12 +118,12 @@ const BASE_MOVES: Record<MoveId, MoveDefinition> = {
     name: 'Flash Jab',
     inputHint: 'LP',
     height: 'high',
-    startup: 0.1,
-    active: 0.1,
-    recovery: 0.18,
+    startup: 0.085,
+    active: 0.095,
+    recovery: 0.16,
     damage: 7,
     chipDamage: 1,
-    range: 1.78,
+    range: 1.82,
     knockbackX: 0.45,
     launchY: 0,
     knockdown: false,
@@ -138,12 +138,12 @@ const BASE_MOVES: Record<MoveId, MoveDefinition> = {
     name: 'Twin Flash',
     inputHint: 'LP · LP',
     height: 'high',
-    startup: 0.11,
-    active: 0.11,
-    recovery: 0.2,
+    startup: 0.095,
+    active: 0.105,
+    recovery: 0.18,
     damage: 9,
     chipDamage: 2,
-    range: 1.85,
+    range: 1.88,
     knockbackX: 0.55,
     launchY: 0,
     knockdown: false,
@@ -158,12 +158,12 @@ const BASE_MOVES: Record<MoveId, MoveDefinition> = {
     name: 'Straight Cross',
     inputHint: 'RP',
     height: 'mid',
-    startup: 0.14,
-    active: 0.12,
-    recovery: 0.24,
+    startup: 0.125,
+    active: 0.115,
+    recovery: 0.22,
     damage: 12,
     chipDamage: 2,
-    range: 1.92,
+    range: 1.94,
     knockbackX: 0.85,
     launchY: 0,
     knockdown: false,
@@ -178,12 +178,12 @@ const BASE_MOVES: Record<MoveId, MoveDefinition> = {
     name: 'Snap Kick',
     inputHint: 'LK',
     height: 'mid',
-    startup: 0.13,
-    active: 0.12,
-    recovery: 0.23,
+    startup: 0.115,
+    active: 0.115,
+    recovery: 0.21,
     damage: 11,
     chipDamage: 2,
-    range: 2.08,
+    range: 2.1,
     knockbackX: 0.75,
     launchY: 0,
     knockdown: false,
@@ -985,9 +985,9 @@ for (const seed of EXPANSION_ROSTER_SEEDS) {
     styleLabel: seed.styleLabel,
     bio: seed.bio,
     stats: { power: seed.power, speed: seed.speed, technique: seed.technique },
-    walkSpeed: Number((4.55 + seed.speed * 0.125).toFixed(2)),
-    sidestepSpeed: Number((5.85 + seed.technique * 0.165).toFixed(2)),
-    jumpForce: Number((8.65 + seed.speed * 0.17).toFixed(2)),
+    walkSpeed: Number((4.95 + seed.speed * 0.135).toFixed(2)),
+    sidestepSpeed: Number((6.15 + seed.technique * 0.175).toFixed(2)),
+    jumpForce: Number((8.8 + seed.speed * 0.17).toFixed(2)),
     damageMultiplier: dmgMult,
     palette: {
       primary: seed.primary,
@@ -1249,9 +1249,22 @@ export function getStageCountdownSeconds(stageNumber: number): number {
   return Math.round(60 - ((n - 75) / 25) * 30);
 }
 
+export interface StageVisualOverride {
+  moodLabel: string;
+  fogColor: string;
+  skyTop: string;
+  skyBottom: string;
+  accentColor: string;
+  keyColor: number;
+  rimColor: number;
+  particleColor: number;
+  exposure: number;
+}
+
 export interface StoryStageDef {
   stageNumber: number;
   name: string;
+  environmentTitle: string;
   stageId: StageId;
   opponentId: string;
   timerSeconds: number;
@@ -1266,6 +1279,7 @@ export interface StoryStageDef {
   unlockFighterId?: string;
   unlockCosmeticId?: string;
   achievementTag?: string;
+  visualOverride: StageVisualOverride;
 }
 
 const COSMETIC_STAGE_REWARDS: Record<number, string> = {
@@ -1278,10 +1292,46 @@ const COSMETIC_STAGE_REWARDS: Record<number, string> = {
   100: 'vfx_golden_championship',
 };
 
+const ATMOSPHERE_MOODS: Array<{
+  moodLabel: string;
+  skyTop: string;
+  skyBottom: string;
+  fogColor: string;
+  accentColor: string;
+  keyColor: number;
+  rimColor: number;
+  particleColor: number;
+  exposure: number;
+}> = [
+  { moodLabel: 'Golden Dawn', skyTop: '#0d1528', skyBottom: '#4a2b1d', fogColor: '#1d1720', accentColor: '#f59e0b', keyColor: 0xffdfba, rimColor: 0xfb923c, particleColor: 0xfde68a, exposure: 1.2 },
+  { moodLabel: 'Midnight Moon', skyTop: '#050814', skyBottom: '#162544', fogColor: '#0c1324', accentColor: '#38bdf8', keyColor: 0xdbeafe, rimColor: 0x60a5fa, particleColor: 0xbae6fd, exposure: 1.16 },
+  { moodLabel: 'Crimson Eclipse', skyTop: '#16060d', skyBottom: '#45121e', fogColor: '#1f0b12', accentColor: '#f43f5e', keyColor: 0xffd2d2, rimColor: 0xf43f5e, particleColor: 0xfda4af, exposure: 1.18 },
+  { moodLabel: 'Emerald Mist', skyTop: '#04120e', skyBottom: '#143d30', fogColor: '#0a1f18', accentColor: '#34d399', keyColor: 0xd1fae5, rimColor: 0x10b981, particleColor: 0x6ee7b7, exposure: 1.17 },
+  { moodLabel: 'Cyber Neon Storm', skyTop: '#07051a', skyBottom: '#2d1259', fogColor: '#110a26', accentColor: '#22d3ee', keyColor: 0xe0f2fe, rimColor: 0xe879f9, particleColor: 0x22d3ee, exposure: 1.22 },
+  { moodLabel: 'Blazing Noon', skyTop: '#122238', skyBottom: '#5e3c1b', fogColor: '#261a11', accentColor: '#fb923c', keyColor: 0xfff5e0, rimColor: 0xfacc15, particleColor: 0xfdba74, exposure: 1.24 },
+  { moodLabel: 'Aurora Glacier', skyTop: '#04101d', skyBottom: '#12415c', fogColor: '#0b2030', accentColor: '#7dd3fc', keyColor: 0xf0f9ff, rimColor: 0x2dd4bf, particleColor: 0xe0f2fe, exposure: 1.2 },
+  { moodLabel: 'Volcanic Ember', skyTop: '#140805', skyBottom: '#4a1b0b', fogColor: '#1d0d08', accentColor: '#f97316', keyColor: 0xffedd5, rimColor: 0xea580c, particleColor: 0xf97316, exposure: 1.18 },
+  { moodLabel: 'Royal Twilight', skyTop: '#0d0920', skyBottom: '#331d52', fogColor: '#17102c', accentColor: '#c084fc', keyColor: 0xf3e8ff, rimColor: 0xa855f7, particleColor: 0xd8b4fe, exposure: 1.2 },
+  { moodLabel: 'Champion Spotlight', skyTop: '#090d18', skyBottom: '#1f2b48', fogColor: '#111829', accentColor: '#facc15', keyColor: 0xffffff, rimColor: 0xfacc15, particleColor: 0xfef08a, exposure: 1.24 },
+];
+
+const REGION_LOCALES = [
+  'District I',
+  'Outer Sanctum',
+  'Skyline Terrace',
+  'Grand Vault',
+  'Highland Ridge',
+  'Imperial Ring',
+  'Storm Circuit',
+  'Sovereign Gate',
+];
+
 export const STORY_STAGES_100: StoryStageDef[] = Array.from({ length: 100 }, (_, idx) => {
   const n = idx + 1;
-  const stage = STAGES[idx % STAGES.length];
-  const opponent = FIGHTERS[(idx + 1) % FIGHTERS.length];
+  const stage = STAGES[(idx * 3 + Math.floor(idx / 14)) % STAGES.length];
+  const opponent = FIGHTERS[(idx * 5 + 1) % FIGHTERS.length];
+  const mood = ATMOSPHERE_MOODS[(idx + Math.floor(idx / 10) * 3) % ATMOSPHERE_MOODS.length];
+  const locale = REGION_LOCALES[Math.floor(idx / 14) % REGION_LOCALES.length];
   const isBoss = n % 5 === 0 || n === 100;
   const difficultyTier: StoryStageDef['difficultyTier'] =
     n <= 20 ? 'Rookie' : n <= 45 ? 'Pro' : n <= 70 ? 'Master' : n <= 90 ? 'Grandmaster' : 'Apex';
@@ -1298,6 +1348,7 @@ export const STORY_STAGES_100: StoryStageDef[] = Array.from({ length: 100 }, (_,
   return {
     stageNumber: n,
     name: isBoss ? `BOSS ${n}: ${opponent.name}` : `Stage ${n} · ${tierNames[difficultyTier]}`,
+    environmentTitle: `${stage.name} · ${mood.moodLabel} (${locale})`,
     stageId: stage.id,
     opponentId: opponent.id,
     timerSeconds: getStageCountdownSeconds(n),
@@ -1312,6 +1363,7 @@ export const STORY_STAGES_100: StoryStageDef[] = Array.from({ length: 100 }, (_,
     unlockFighterId,
     unlockCosmeticId: COSMETIC_STAGE_REWARDS[n],
     achievementTag: n === 1 || n === 25 || n === 50 || n === 75 || n === 100 ? `story_stage_${n}` : undefined,
+    visualOverride: mood,
   };
 });
 

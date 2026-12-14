@@ -155,8 +155,16 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
 }) => {
   const p1Pct = Math.max(0, Math.min(100, (hud.p1.hp / hud.p1.maxHp) * 100));
   const p1TrailPct = Math.max(0, Math.min(100, (hud.p1.trailHp / hud.p1.maxHp) * 100));
+  const p1StamPct = Math.max(
+    0,
+    Math.min(100, (hud.p1.stamina / Math.max(1, hud.p1.maxStamina)) * 100),
+  );
   const p2Pct = Math.max(0, Math.min(100, (hud.p2.hp / hud.p2.maxHp) * 100));
   const p2TrailPct = Math.max(0, Math.min(100, (hud.p2.trailHp / hud.p2.maxHp) * 100));
+  const p2StamPct = Math.max(
+    0,
+    Math.min(100, (hud.p2.stamina / Math.max(1, hud.p2.maxStamina)) * 100),
+  );
 
   const winner = hud.winnerSide === 1 ? hud.p1 : hud.winnerSide === 2 ? hud.p2 : null;
   const p1WonTournamentBout =
@@ -207,7 +215,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
               : `RD ${hud.roundNumber}`;
 
   return (
-    <div className="absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-5 pointer-events-none overflow-hidden">
+    <div className="absolute inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 md:p-5 pointer-events-none overflow-hidden">
       {hud.hitFlash > 0.01 && (
         <div
           className="absolute inset-0 pointer-events-none"
@@ -274,22 +282,49 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 -skew-x-12 overflow-hidden">
-                <div
-                  className={`h-full ml-auto transition-[width] duration-150 ${
-                    hud.p1.rageReady ? 'bg-rose-500' : 'bg-amber-500/80'
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2 items-center">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`text-[8px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
+                    hud.p1.exhausted
+                      ? 'text-red-400'
+                      : p1StamPct < 30
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
                   }`}
-                  style={{ width: `${Math.min(100, hud.p1.rageMeter)}%` }}
-                />
+                >
+                  {hud.p1.exhausted ? 'TIRED' : 'STM'}
+                </span>
+                <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 -skew-x-12 overflow-hidden">
+                  <div
+                    className={`h-full ml-auto transition-[width] duration-100 ${
+                      hud.p1.exhausted
+                        ? 'bg-red-500'
+                        : p1StamPct < 30
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-400'
+                    }`}
+                    style={{ width: `${p1StamPct}%` }}
+                  />
+                </div>
               </div>
-              <span
-                className={`text-[9px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
-                  hud.p1.rageReady ? 'text-rose-400' : 'text-stone-400'
-                }`}
-              >
-                {hud.p1.rageReady ? 'RAGE READY' : 'RAGE'}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 -skew-x-12 overflow-hidden">
+                  <div
+                    className={`h-full ml-auto transition-[width] duration-150 ${
+                      hud.p1.rageReady ? 'bg-rose-500' : 'bg-amber-500/80'
+                    }`}
+                    style={{ width: `${Math.min(100, hud.p1.rageMeter)}%` }}
+                  />
+                </div>
+                <span
+                  className={`text-[8px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
+                    hud.p1.rageReady ? 'text-rose-400' : 'text-stone-400'
+                  }`}
+                >
+                  {hud.p1.rageReady ? 'RAGE!' : 'RAGE'}
+                </span>
+              </div>
             </div>
 
             {(hud.p1.comboCount >= 2 || hud.p1.hitCallout) && (
@@ -315,9 +350,9 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
 
           {/* Center Clock */}
           <div className="flex flex-col items-center">
-            <div className="px-3 sm:px-4 py-1 sm:py-1.5 rounded-md bg-[#0a0c14]/95 border-2 border-amber-400/65 shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
+            <div className="px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-md bg-[#0a0c14]/95 border-2 border-amber-400/65 shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
               <div
-                className={`font-mono-num font-bold text-xl sm:text-4xl leading-none ${
+                className={`font-mono-num font-bold text-lg sm:text-4xl leading-none ${
                   hud.timer <= 10 && hud.playMode !== 'training'
                     ? 'text-red-400'
                     : 'text-amber-300'
@@ -410,21 +445,48 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span
-                className={`text-[9px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
-                  hud.p2.rageReady ? 'text-rose-400' : 'text-stone-400'
-                }`}
-              >
-                {hud.p2.rageReady ? 'RAGE READY' : 'RAGE'}
-              </span>
-              <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 skew-x-12 overflow-hidden">
-                <div
-                  className={`h-full transition-[width] duration-150 ${
-                    hud.p2.rageReady ? 'bg-rose-500' : 'bg-amber-500/80'
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2 items-center">
+              <div className="flex items-center gap-1.5">
+                <span
+                  className={`text-[8px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
+                    hud.p2.rageReady ? 'text-rose-400' : 'text-stone-400'
                   }`}
-                  style={{ width: `${Math.min(100, hud.p2.rageMeter)}%` }}
-                />
+                >
+                  {hud.p2.rageReady ? 'RAGE!' : 'RAGE'}
+                </span>
+                <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 skew-x-12 overflow-hidden">
+                  <div
+                    className={`h-full transition-[width] duration-150 ${
+                      hud.p2.rageReady ? 'bg-rose-500' : 'bg-amber-500/80'
+                    }`}
+                    style={{ width: `${Math.min(100, hud.p2.rageMeter)}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="flex-1 h-1.5 bg-[#0c0e16]/90 border border-white/10 skew-x-12 overflow-hidden">
+                  <div
+                    className={`h-full transition-[width] duration-100 ${
+                      hud.p2.exhausted
+                        ? 'bg-red-500'
+                        : p2StamPct < 30
+                          ? 'bg-amber-400'
+                          : 'bg-emerald-400'
+                    }`}
+                    style={{ width: `${p2StamPct}%` }}
+                  />
+                </div>
+                <span
+                  className={`text-[8px] sm:text-[10px] font-display font-bold tracking-wider whitespace-nowrap ${
+                    hud.p2.exhausted
+                      ? 'text-red-400'
+                      : p2StamPct < 30
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                  }`}
+                >
+                  {hud.p2.exhausted ? 'TIRED' : 'STM'}
+                </span>
               </div>
             </div>
           </div>
@@ -449,7 +511,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
 
       {/* Victory & Progression Modal */}
       {hud.isMatchOver && (
-        <div className="pointer-events-auto self-center w-full max-w-xl bg-[#0b0d16]/96 border border-amber-400/50 rounded-xl p-4 sm:p-6 shadow-2xl animate-modal-enter max-h-[84vh] overflow-y-auto">
+        <div className="pointer-events-auto self-center w-full max-w-xl bg-[#0b0d16]/96 border border-amber-400/50 rounded-xl p-4 sm:p-6 shadow-2xl animate-modal-enter max-h-[86dvh] overflow-y-auto scrollable-region">
           <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-white/10">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.2em] text-amber-400">
@@ -640,7 +702,7 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
 
       {/* Pause Modal */}
       {hud.paused && !hud.isMatchOver && (
-        <div className="pointer-events-auto self-center w-full max-w-sm bg-[#0b0d16]/96 border border-white/15 rounded-xl p-5 sm:p-6 text-center shadow-2xl animate-modal-enter max-h-[84vh] overflow-y-auto">
+        <div className="pointer-events-auto self-center w-full max-w-sm bg-[#0b0d16]/96 border border-white/15 rounded-xl p-5 sm:p-6 text-center shadow-2xl animate-modal-enter max-h-[86dvh] overflow-y-auto scrollable-region">
           <div className="text-[11px] font-semibold tracking-[0.2em] text-amber-400 mb-1">
             MATCH PAUSED
           </div>

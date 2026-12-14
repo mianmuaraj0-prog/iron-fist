@@ -219,12 +219,12 @@ export const CharacterSelect: React.FC<CharacterSelectProps> = ({
 
   return (
     <div
-      className={`absolute inset-0 z-10 flex flex-col justify-between p-2.5 sm:p-4 overflow-y-auto overflow-x-hidden pointer-events-none ${
-        isNativeAndroid ? 'pb-16 sm:pb-20' : ''
+      className={`absolute inset-0 z-10 h-full flex flex-col justify-between p-2 sm:p-4 overflow-hidden pointer-events-none ${
+        isNativeAndroid ? 'pb-14 sm:pb-20' : ''
       }`}
     >
       {/* Top Navigation & Arenas */}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1.5 sm:gap-2 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
             <button
@@ -435,7 +435,7 @@ export const CharacterSelect: React.FC<CharacterSelectProps> = ({
       </div>
 
       {/* 52-Fighter Roster Dock */}
-      <div className="pointer-events-auto w-full max-w-5xl mx-auto mt-1 bg-[#0a0c14]/94 border border-white/15 rounded-xl p-3 sm:p-3.5 shadow-2xl animate-modal-enter">
+      <div className="pointer-events-auto w-full max-w-5xl mx-auto mt-1 min-h-0 flex flex-col bg-[#0a0c14]/94 border border-white/15 rounded-xl p-2.5 sm:p-3.5 shadow-2xl animate-modal-enter">
         <div className="flex lg:hidden items-center justify-between gap-2 pb-2 mb-2 border-b border-white/10 text-xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="px-1.5 py-0.5 rounded bg-sky-500 text-stone-950 font-bold text-[10px]">
@@ -489,7 +489,7 @@ export const CharacterSelect: React.FC<CharacterSelectProps> = ({
         </div>
 
         {/* 52-Fighter Grid */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[210px] overflow-y-auto pr-0.5 mb-2.5">
+        <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-1.5 max-h-[min(210px,28dvh)] overflow-y-auto scrollable-region pr-0.5 mb-2">
           {visibleFighters.map((fighter) => {
             const isP1 = fighter.id === p1Id;
             const isP2 = fighter.id === p2Id;

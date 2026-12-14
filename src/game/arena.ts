@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { StageConfig } from './fighters';
+import { StageConfig, StageVisualOverride } from './fighters';
 import { createArenaTextures } from './textures';
 
 export interface ArenaHandle {
@@ -52,6 +52,7 @@ export function buildArena(
   stage: StageConfig,
   maxAnisotropy: number,
   isSoftwareGl: boolean,
+  visualOverride?: StageVisualOverride,
 ): ArenaHandle {
   const group = new THREE.Group();
   const geometries: THREE.BufferGeometry[] = [];
@@ -66,6 +67,40 @@ export function buildArena(
     materials.push(m);
     return m;
   };
+
+  // AAA Atmospheric Gradient Sky Dome (horizon glow -> zenith night/sky)
+  const skyTopCol = new THREE.Color(visualOverride?.skyTop ?? stage.skyTop);
+  const skyBotCol = new THREE.Color(visualOverride?.skyBottom ?? stage.skyBottom);
+  const skyMat = trackMat(
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTop: { value: skyTopCol },
+        uBottom: { value: skyBotCol },
+      },
+      vertexShader: `
+        varying float vH;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vH = clamp((worldPos.y + 8.0) / 72.0, 0.0, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * worldPos;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uTop;
+        uniform vec3 uBottom;
+        varying float vH;
+        void main() {
+          float curve = pow(vH, 0.72);
+          gl_FragColor = vec4(mix(uBottom, uTop, curve), 1.0);
+        }
+      `,
+    }),
+  );
+  const skyDome = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(116, 20, 12)), skyMat);
+  group.add(skyDome);
 
   const arenaTex = createArenaTextures(stage.id, maxAnisotropy);
 
@@ -167,14 +202,14 @@ export function buildArena(
   combatSurface.receiveShadow = true;
   group.add(combatSurface);
 
-  const rimColor = new THREE.Color(stage.accentColor);
+  const rimColor = new THREE.Color(visualOverride?.accentColor ?? stage.accentColor);
   const rimRing = new THREE.Mesh(
     trackGeo(new THREE.TorusGeometry(9.5, 0.13, 10, 40)),
     trackMat(
       new THREE.MeshStandardMaterial({
         color: rimColor,
-        emissive: stage.id === 'neoncity' || stage.id === 'arena' ? rimColor : new THREE.Color(0x000000),
-        emissiveIntensity: stage.id === 'neoncity' ? 0.9 : stage.id === 'arena' ? 0.35 : 0,
+        emissive: stage.id === 'neoncity' || stage.id === 'arena' || Boolean(visualOverride) ? rimColor : new THREE.Color(0x000000),
+        emissiveIntensity: stage.id === 'neoncity' ? 0.9 : visualOverride ? 0.45 : stage.id === 'arena' ? 0.35 : 0,
         roughness: 0.28,
         metalness: 0.78,
       }),
@@ -692,7 +727,7 @@ export function buildArena(
   };
   const petalMat = trackMat(
     new THREE.MeshBasicMaterial({
-      color: particleColors[stage.id],
+      color: visualOverride?.particleColor ?? particleColors[stage.id],
       side: THREE.DoubleSide,
       transparent: true,
       opacity: isRain ? 0.55 : 0.78,

@@ -16,10 +16,14 @@ import {
   STAGES,
   StageConfig,
   StageId,
+  StageVisualOverride,
 } from './fighters';
 import { applyFighterPose, buildFighterRig, FighterRig, RigPoseState } from './models';
 import { soundEngine } from './sound';
 import type { FighterCombatModifiers, GraphicsQuality } from './storage';
+
+const BASE_MAX_HP = 240;
+const BASE_MAX_STAMINA = 100;
 
 const DEFAULT_COMBAT_MODIFIERS: FighterCombatModifiers = {
   damageMult: 1,
@@ -51,6 +55,9 @@ export interface NetFighterState {
   facing: 1 | -1;
   hp: number;
   maxHp: number;
+  stamina: number;
+  maxStamina: number;
+  exhausted: boolean;
   rageMeter: number;
   roundsWon: number;
   guarding: boolean;
@@ -76,6 +83,9 @@ export interface FighterHudSnapshot {
   hp: number;
   maxHp: number;
   trailHp: number;
+  stamina: number;
+  maxStamina: number;
+  exhausted: boolean;
   roundsWon: number;
   comboCount: number;
   maxCombo: number;
@@ -134,6 +144,12 @@ interface FighterRuntime {
   hp: number;
   maxHp: number;
   trailHp: number;
+  stamina: number;
+  maxStamina: number;
+  staminaExhausted: boolean;
+  staminaRegenDelay: number;
+  forwardHoldTime: number;
+  sprinting: boolean;
   rageMeter: number;
   roundsWon: number;
   comboCount: number;
@@ -146,6 +162,8 @@ interface FighterRuntime {
   moveTimer: number;
   moveHitConnected: boolean;
   queuedAction: 'lp' | 'rp' | 'lk' | 'rk' | null;
+  bufferedAction: 'lp' | 'rp' | 'lk' | 'rk' | 'launcher' | 'sweep' | 'throw' | 'counter' | 'rageSpecial' | null;
+  bufferedActionTimer: number;
   hitstunTimer: number;
   blockstunTimer: number;
   knockdownTimer: number;
@@ -277,6 +295,8 @@ export class FightingGameEngine {
   private arena: ArenaHandle | null = null;
   private collectibles: StageCollectiblePool;
   private currentStage: StageConfig = STAGES[0];
+  private currentStageVisualKey = 'default';
+  private currentStageVisualOverride?: StageVisualOverride;
 
   private p1!: FighterRuntime;
   private p2!: FighterRuntime;
@@ -343,7 +363,9 @@ export class FightingGameEngine {
   private touchCrouch = false;
   private touchGuard = false;
 
+  private qualityPreset: GraphicsQuality = 'auto';
   private resolvedQuality: 'low' | 'medium' | 'high' = 'high';
+  private lowFpsStreak = 0;
   private useComposer = true;
   private targetFpsMode: '60' | '120' = '120';
 
@@ -404,9 +426,11 @@ export class FightingGameEngine {
     this.scene.background = new THREE.Color(this.currentStage.fogColor);
     this.scene.fog = new THREE.FogExp2(this.currentStage.fogColor, 0.02);
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    if (!this.isSoftwareGl) {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    }
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
@@ -421,11 +445,11 @@ export class FightingGameEngine {
     this.keyLight.castShadow = !this.isSoftwareGl;
     this.keyLight.shadow.mapSize.set(1024, 1024);
     this.keyLight.shadow.camera.near = 1;
-    this.keyLight.shadow.camera.far = 30;
-    this.keyLight.shadow.camera.left = -10;
-    this.keyLight.shadow.camera.right = 10;
-    this.keyLight.shadow.camera.top = 8;
-    this.keyLight.shadow.camera.bottom = -8;
+    this.keyLight.shadow.camera.far = 28;
+    this.keyLight.shadow.camera.left = -8;
+    this.keyLight.shadow.camera.right = 8;
+    this.keyLight.shadow.camera.top = 7;
+    this.keyLight.shadow.camera.bottom = -7;
     this.keyLight.shadow.bias = -0.0005;
     this.keyLight.shadow.normalBias = 0.02;
     this.scene.add(this.keyLight);
@@ -547,13 +571,12 @@ export class FightingGameEngine {
     const isCoarsePointer =
       typeof window !== 'undefined' &&
       window.matchMedia('(pointer: coarse)').matches;
-    if (cores <= 4 || mem <= 3) return 'low';
+    if (cores <= 4 || mem <= 4) return 'low';
     if (isCoarsePointer) return 'medium';
     return 'high';
   }
 
-  public setGraphicsQuality(preset: GraphicsQuality) {
-    const tier = this.resolveQualityTier(preset);
+  private applyResolvedQualityTier(tier: 'low' | 'medium' | 'high') {
     this.resolvedQuality = tier;
 
     const baseDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -568,6 +591,12 @@ export class FightingGameEngine {
     const shadowsOn = !this.isSoftwareGl && tier !== 'low';
     this.renderer.shadowMap.enabled = shadowsOn;
     this.keyLight.castShadow = shadowsOn;
+    const desiredShadowSize = tier === 'high' ? 1024 : 512;
+    if (shadowsOn && this.keyLight.shadow.mapSize.x !== desiredShadowSize) {
+      this.keyLight.shadow.mapSize.set(desiredShadowSize, desiredShadowSize);
+      this.keyLight.shadow.map?.dispose();
+      this.keyLight.shadow.map = null;
+    }
 
     this.useComposer = !this.isSoftwareGl && tier === 'high' && this.composer !== null;
     this.arena?.setReflectionsEnabled(!this.isSoftwareGl && tier === 'high');
@@ -581,6 +610,13 @@ export class FightingGameEngine {
       this.bloomPass?.resolution.set(w, h);
     }
     this.emitHud();
+  }
+
+  public setGraphicsQuality(preset: GraphicsQuality) {
+    this.qualityPreset = preset;
+    this.lowFpsStreak = 0;
+    const tier = this.resolveQualityTier(preset);
+    this.applyResolvedQualityTier(tier);
   }
 
   public setTouchMoveState(moveX: number, crouch: boolean, guard: boolean) {
@@ -598,9 +634,10 @@ export class FightingGameEngine {
       f.knockdownTimer <= 0 &&
       f.thrownTimer <= 0 &&
       !f.juggled;
-    if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0) {
+    if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0 && f.stamina >= 10) {
       f.sidestepTimer = 0.24;
       f.sidestepDir = dir;
+      this.consumeStamina(f, 14);
       soundEngine.playSidestep();
       this.spawnSparks(f.x, 0.12, f.z, 0x94a3b8, 5);
     }
@@ -618,7 +655,8 @@ export class FightingGameEngine {
     rig.root.position.set(startX, 0, 0);
     const facing: 1 | -1 = side === 1 ? 1 : -1;
     rig.root.rotation.y = facing === 1 ? Math.PI / 2 : -Math.PI / 2;
-    const maxHp = 100 + modifiers.maxHpBonus;
+    const maxHp = BASE_MAX_HP + modifiers.maxHpBonus * 2;
+    const maxStamina = BASE_MAX_STAMINA;
 
     return {
       side,
@@ -636,6 +674,12 @@ export class FightingGameEngine {
       hp: maxHp,
       maxHp,
       trailHp: maxHp,
+      stamina: maxStamina,
+      maxStamina,
+      staminaExhausted: false,
+      staminaRegenDelay: 0,
+      forwardHoldTime: 0,
+      sprinting: false,
       rageMeter: 0,
       roundsWon: 0,
       comboCount: 0,
@@ -648,6 +692,8 @@ export class FightingGameEngine {
       moveTimer: 0,
       moveHitConnected: false,
       queuedAction: null,
+      bufferedAction: null,
+      bufferedActionTimer: 0,
       hitstunTimer: 0,
       blockstunTimer: 0,
       knockdownTimer: 0,
@@ -683,7 +729,7 @@ export class FightingGameEngine {
       this.scene.add(this.p1.rig.root);
     } else {
       this.p1.modifiers = p1Modifiers;
-      this.p1.maxHp = 100 + p1Modifiers.maxHpBonus;
+      this.p1.maxHp = BASE_MAX_HP + p1Modifiers.maxHpBonus * 2;
       this.p1.hp = Math.min(this.p1.hp, this.p1.maxHp);
       this.p1.trailHp = this.p1.hp;
     }
@@ -695,33 +741,37 @@ export class FightingGameEngine {
       this.scene.add(this.p2.rig.root);
     } else {
       this.p2.modifiers = p2Modifiers;
-      this.p2.maxHp = 100 + p2Modifiers.maxHpBonus;
+      this.p2.maxHp = BASE_MAX_HP + p2Modifiers.maxHpBonus * 2;
       this.p2.hp = Math.min(this.p2.hp, this.p2.maxHp);
       this.p2.trailHp = this.p2.hp;
     }
     this.emitHud();
   }
 
-  public setStage(stageId: StageId) {
+  public setStage(stageId: StageId, visualOverride?: StageVisualOverride) {
     const stage = STAGES.find((s) => s.id === stageId) || STAGES[0];
-    if (this.arena && this.currentStage.id === stage.id) return;
+    const nextVisualKey = visualOverride ? `${stage.id}:${visualOverride.moodLabel}` : stage.id;
+    if (this.arena && this.currentVisualKeyMatch(nextVisualKey)) return;
     this.currentStage = stage;
+    this.currentStageVisualKey = nextVisualKey;
+    this.currentStageVisualOverride = visualOverride;
     if (this.arena) {
       this.scene.remove(this.arena.group);
       this.arena.dispose();
     }
-    this.scene.background = new THREE.Color(stage.fogColor);
-    this.scene.fog = new THREE.FogExp2(stage.fogColor, 0.02);
+    const fogHex = visualOverride?.fogColor ?? stage.fogColor;
+    this.scene.background = new THREE.Color(fogHex);
+    this.scene.fog = new THREE.FogExp2(fogHex, 0.018);
 
     const lightProfile = STAGE_LIGHTING[stage.id];
     this.hemiLight.color.setHex(lightProfile.hemiSky);
     this.hemiLight.groundColor.setHex(lightProfile.hemiGround);
-    this.keyLight.color.setHex(lightProfile.keyColor);
+    this.keyLight.color.setHex(visualOverride?.keyColor ?? lightProfile.keyColor);
     this.keyLight.intensity = lightProfile.keyInt;
-    this.rimLight.color.setHex(lightProfile.rimColor);
+    this.rimLight.color.setHex(visualOverride?.rimColor ?? lightProfile.rimColor);
     this.rimLight.intensity = lightProfile.rimInt;
     this.fillLight.color.setHex(lightProfile.hemiSky);
-    this.renderer.toneMappingExposure = lightProfile.exposure;
+    this.renderer.toneMappingExposure = visualOverride?.exposure ?? lightProfile.exposure;
     if (this.bloomPass) {
       this.bloomPass.strength = lightProfile.bloomStrength;
     }
@@ -730,10 +780,15 @@ export class FightingGameEngine {
       stage,
       this.renderer.capabilities.getMaxAnisotropy(),
       this.isSoftwareGl,
+      visualOverride,
     );
     this.arena.setReflectionsEnabled(!this.isSoftwareGl && this.resolvedQuality === 'high');
     this.scene.add(this.arena.group);
     this.emitHud();
+  }
+
+  private currentVisualKeyMatch(nextKey: string): boolean {
+    return this.currentStageVisualKey === nextKey;
   }
 
   public setScreenMode(mode: GameScreenMode) {
@@ -768,6 +823,7 @@ export class FightingGameEngine {
       aiAggressionScale?: number;
       matchSubtitle?: string;
       survivalWave?: number;
+      stageVisualOverride?: StageVisualOverride;
       onlineRole?: 'off' | 'host' | 'guest';
       onOnlineStateSync?: (frame: NetCombatFrame) => void;
       onGuestInputSync?: (
@@ -791,7 +847,7 @@ export class FightingGameEngine {
     this.remoteCrouch = false;
     this.remoteGuard = false;
 
-    this.setStage(stageId);
+    this.setStage(stageId, matchOpts?.stageVisualOverride);
     this.setFighters(p1Id, p2Id, p1Cosmetics, p2Cosmetics, p1Modifiers, p2Modifiers);
     this.p1.roundsWon = 0;
     this.p2.roundsWon = 0;
@@ -867,6 +923,9 @@ export class FightingGameEngine {
       facing: f.facing,
       hp: Math.round(f.hp),
       maxHp: f.maxHp,
+      stamina: Math.round(f.stamina),
+      maxStamina: f.maxStamina,
+      exhausted: f.staminaExhausted,
       rageMeter: Math.round(f.rageMeter),
       roundsWon: f.roundsWon,
       guarding: f.guarding,
@@ -900,6 +959,9 @@ export class FightingGameEngine {
       f.facing = s.facing;
       f.hp = s.hp;
       f.maxHp = s.maxHp;
+      f.stamina = s.stamina;
+      f.maxStamina = s.maxStamina;
+      f.staminaExhausted = s.exhausted;
       f.rageMeter = s.rageMeter;
       f.roundsWon = s.roundsWon;
       f.guarding = s.guarding;
@@ -1005,6 +1067,11 @@ export class FightingGameEngine {
     f.facing = f.side === 1 ? 1 : -1;
     f.hp = f.maxHp;
     f.trailHp = f.maxHp;
+    f.stamina = f.maxStamina;
+    f.staminaExhausted = false;
+    f.staminaRegenDelay = 0;
+    f.forwardHoldTime = 0;
+    f.sprinting = false;
     f.rageMeter = 0;
     f.comboCount = 0;
     f.comboResetTimer = 0;
@@ -1014,6 +1081,8 @@ export class FightingGameEngine {
     f.moveTimer = 0;
     f.moveHitConnected = false;
     f.queuedAction = null;
+    f.bufferedAction = null;
+    f.bufferedActionTimer = 0;
     f.hitstunTimer = 0;
     f.blockstunTimer = 0;
     f.knockdownTimer = 0;
@@ -1104,6 +1173,23 @@ export class FightingGameEngine {
         this.currentFps = Math.min(144, Math.round(this.fpsFrames / this.fpsAccumTime));
         this.fpsAccumTime = 0;
         this.fpsFrames = 0;
+
+        if (
+          this.qualityPreset === 'auto' &&
+          this.screenMode === 'playing' &&
+          !this.paused &&
+          !this.isSoftwareGl
+        ) {
+          if (this.currentFps < 46) {
+            this.lowFpsStreak += 1;
+            if (this.lowFpsStreak >= 2 && this.resolvedQuality !== 'low') {
+              this.lowFpsStreak = 0;
+              this.applyResolvedQualityTier(this.resolvedQuality === 'high' ? 'medium' : 'low');
+            }
+          } else {
+            this.lowFpsStreak = 0;
+          }
+        }
       }
 
       this.update(dt);
@@ -1607,21 +1693,32 @@ export class FightingGameEngine {
     const holdingBack = moveX !== 0 && Math.sign(moveX) === -f.facing;
     const holdingDown = this.isHeld(keys.down) || (f.side === 1 && this.touchCrouch);
 
+    if (canAct && !f.activeMove && holdingForward && Math.abs(moveX) > 0.65 && f.y <= 0.02) {
+      f.forwardHoldTime += dt;
+    } else {
+      f.forwardHoldTime = 0;
+    }
+
+    const wantSprint = f.forwardHoldTime > 0.28 && !f.staminaExhausted && f.stamina > 8;
+    f.sprinting = Boolean(canAct && !f.activeMove && wantSprint && f.y <= 0.02 && !this.isHeld(keys.guard));
+
     f.guarding =
       canAct &&
       !f.activeMove &&
       f.y <= 0.02 &&
       (holdingBack || this.isHeld(keys.guard) || (f.side === 1 && this.touchGuard));
 
-    if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0) {
+    if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0 && f.stamina >= 10) {
       if (this.consumeJustPressed(keys.up)) {
         f.sidestepTimer = 0.24;
         f.sidestepDir = -1;
+        this.consumeStamina(f, 14);
         soundEngine.playSidestep();
         this.spawnSparks(f.x, 0.12, f.z, 0x94a3b8, 5);
       } else if (this.consumeJustPressed(keys.down) && !this.isHeld(keys.lk)) {
         f.sidestepTimer = 0.24;
         f.sidestepDir = 1;
+        this.consumeStamina(f, 14);
         soundEngine.playSidestep();
         this.spawnSparks(f.x, 0.12, f.z, 0x94a3b8, 5);
       }
@@ -1629,51 +1726,84 @@ export class FightingGameEngine {
 
     if (canAct && !f.activeMove && f.y <= 0.02 && this.consumeJustPressed(keys.jump)) {
       f.vy = f.profile.jumpForce;
-      f.vx = moveX * f.profile.walkSpeed * f.modifiers.speedMult * 0.75;
+      f.vx = moveX * f.profile.walkSpeed * f.modifiers.speedMult * 0.8;
+      this.consumeStamina(f, 8);
     }
 
     if (canAct && !f.activeMove && f.y <= 0.02 && f.sidestepTimer <= 0) {
-      const speedMult = holdingBack ? 0.75 : 1.0;
+      const speedMult = holdingBack ? 0.78 : f.sprinting ? 1.38 : f.staminaExhausted ? 0.85 : 1.0;
+      if (f.sprinting) {
+        this.consumeStamina(f, 13 * dt, false);
+      }
       const targetVx = moveX * f.profile.walkSpeed * f.modifiers.speedMult * speedMult;
-      f.vx = THREE.MathUtils.damp(f.vx, targetVx, 18, dt);
+      f.vx = THREE.MathUtils.damp(f.vx, targetVx, 22, dt);
     }
 
-    if (!canAct) return;
-
+    // Queue fresh button inputs into 120ms input buffer for snappy response
     if (this.consumeJustPressed(keys.finisherMove)) {
-      if (!f.activeMove && f.y <= 0.02) {
+      if (canAct && !f.activeMove && f.y <= 0.02) {
         this.tryStartFinisher(f, opp);
       }
-    } else if (this.consumeJustPressed(keys.counterMove)) {
-      if (!f.activeMove && f.y <= 0.02) {
-        this.tryStartAttack(f, opp, 'counter');
-      }
-    } else if (this.consumeJustPressed(keys.throwMove)) {
-      if (!f.activeMove && f.y <= 0.02) {
-        this.tryStartAttack(f, opp, 'throw');
-      }
-    } else if (this.consumeJustPressed(keys.special)) {
-      this.tryStartAttack(f, opp, 'rageSpecial');
-    } else if (this.consumeJustPressed(keys.rp)) {
+      return;
+    }
+
+    let freshAction: FighterRuntime['bufferedAction'] = null;
+    if (this.consumeJustPressed(keys.counterMove)) freshAction = 'counter';
+    else if (this.consumeJustPressed(keys.throwMove)) freshAction = 'throw';
+    else if (this.consumeJustPressed(keys.special)) freshAction = 'rageSpecial';
+    else if (this.consumeJustPressed(keys.rp)) freshAction = holdingForward && !f.activeMove && f.y <= 0.02 ? 'launcher' : 'rp';
+    else if (this.consumeJustPressed(keys.lk)) freshAction = holdingDown && !f.activeMove && f.y <= 0.02 ? 'sweep' : 'lk';
+    else if (this.consumeJustPressed(keys.rk)) {
       if (holdingForward && !f.activeMove && f.y <= 0.02) {
-        this.tryStartAttack(f, opp, 'launcher');
-      } else {
-        this.handleAttackButton(f, opp, 'rp');
+        if (canAct) this.tryStartAttack(f, opp, 'powerCrush');
+        return;
       }
-    } else if (this.consumeJustPressed(keys.lk)) {
-      if (holdingDown && !f.activeMove && f.y <= 0.02) {
-        this.tryStartAttack(f, opp, 'sweep');
-      } else {
-        this.handleAttackButton(f, opp, 'lk');
+      freshAction = 'rk';
+    } else if (this.consumeJustPressed(keys.lp)) freshAction = 'lp';
+
+    if (freshAction) {
+      if (f.activeMove && (freshAction === 'lp' || freshAction === 'rp' || freshAction === 'lk' || freshAction === 'rk')) {
+        if (f.activeMove.chainNext && f.activeMove.chainNext[freshAction]) {
+          f.queuedAction = freshAction;
+          return;
+        }
       }
-    } else if (this.consumeJustPressed(keys.rk)) {
-      if (holdingForward && !f.activeMove && f.y <= 0.02) {
-        this.tryStartAttack(f, opp, 'powerCrush');
+      f.bufferedAction = freshAction;
+      f.bufferedActionTimer = 0.14;
+    }
+
+    if (!canAct || f.activeMove) return;
+
+    if (f.bufferedAction && f.bufferedActionTimer > 0) {
+      const act = f.bufferedAction;
+      f.bufferedAction = null;
+      f.bufferedActionTimer = 0;
+      if (act === 'lp' || act === 'rp' || act === 'lk' || act === 'rk') {
+        this.handleAttackButton(f, opp, act);
       } else {
-        this.handleAttackButton(f, opp, 'rk');
+        this.tryStartAttack(f, opp, act);
       }
-    } else if (this.consumeJustPressed(keys.lp)) {
-      this.handleAttackButton(f, opp, 'lp');
+    }
+  }
+
+  private getMoveStaminaCost(moveId: MoveId): number {
+    if (moveId === 'finisher') return 0;
+    if (moveId === 'lp' || moveId === 'lp2' || moveId === 'lk') return 5;
+    if (moveId === 'rp' || moveId === 'rk' || moveId === 'airKick') return 11;
+    if (moveId === 'sweep' || moveId === 'launcher') return 14;
+    if (moveId === 'powerCrush' || moveId === 'throw' || moveId === 'counter') return 17;
+    return 22; // rageSpecial
+  }
+
+  private consumeStamina(f: FighterRuntime, amount: number, triggerDelay = true) {
+    if (this.playMode === 'training') return;
+    f.stamina = Math.max(0, f.stamina - amount);
+    if (triggerDelay) {
+      f.staminaRegenDelay = 0.42;
+    }
+    if (f.stamina <= 0.5) {
+      f.stamina = 0;
+      f.staminaExhausted = true;
     }
   }
 
@@ -1716,11 +1846,26 @@ export class FightingGameEngine {
   ) {
     const move = f.profile.moves[moveId];
     if (!move) return;
+
+    const cost = this.getMoveStaminaCost(moveId);
+    const isHeavy = cost >= 14;
+    if (f.staminaExhausted && isHeavy) {
+      if (f.side === 1) {
+        this.pickupToast = 'LOW STAMINA · RECOVERING!';
+        this.pickupToastTimer = 0.9;
+      }
+      return;
+    }
+    if (cost > 0) {
+      this.consumeStamina(f, cost);
+    }
+
     f.activeMove = move;
     f.moveTimer = 0;
     f.moveHitConnected = false;
     f.queuedAction = null;
     f.guarding = false;
+    f.sprinting = false;
     f.lastMoveName = move.name;
 
     const dx = opp.x - f.x;
@@ -1728,7 +1873,7 @@ export class FightingGameEngine {
     if (dist > 0.8 && f.y <= 0.02) {
       f.vx =
         f.facing *
-        (moveId === 'rageSpecial' || moveId === 'powerCrush' || moveId === 'finisher' ? 4.2 : 2.1);
+        (moveId === 'rageSpecial' || moveId === 'powerCrush' || moveId === 'finisher' ? 4.5 : 2.35);
     }
 
     if (moveId === 'rageSpecial' || moveId === 'finisher') {
@@ -1873,9 +2018,24 @@ export class FightingGameEngine {
     }
 
     if (f.trailHp > f.hp) {
-      f.trailHp = Math.max(f.hp, f.trailHp - 26 * dt);
+      f.trailHp = Math.max(f.hp, f.trailHp - 44 * dt);
     } else {
       f.trailHp = f.hp;
+    }
+
+    if (f.bufferedActionTimer > 0) {
+      f.bufferedActionTimer = Math.max(0, f.bufferedActionTimer - dt);
+      if (f.bufferedActionTimer <= 0) f.bufferedAction = null;
+    }
+
+    if (f.staminaRegenDelay > 0) {
+      f.staminaRegenDelay = Math.max(0, f.staminaRegenDelay - dt);
+    } else if (!f.activeMove && !f.sprinting && f.hitstunTimer <= 0 && f.knockdownTimer <= 0) {
+      const regenRate = f.guarding ? 9.5 : 24;
+      f.stamina = Math.min(f.maxStamina, f.stamina + regenRate * dt);
+      if (f.staminaExhausted && f.stamina >= 28) {
+        f.staminaExhausted = false;
+      }
     }
 
     if (f.comboResetTimer > 0) {
@@ -1921,7 +2081,7 @@ export class FightingGameEngine {
       const canChain =
         f.queuedAction &&
         f.activeMove.chainNext &&
-        f.moveTimer >= f.activeMove.startup + f.activeMove.active * 0.7;
+        f.moveTimer >= f.activeMove.startup + f.activeMove.active * 0.68;
       if (canChain && f.queuedAction) {
         const nextId = f.activeMove.chainNext![f.queuedAction];
         if (nextId) {
@@ -2022,7 +2182,8 @@ export class FightingGameEngine {
       pose = 'sidestep';
       progress = 1 - f.sidestepTimer / 0.24;
     } else if (Math.abs(f.vx) > 0.45) {
-      pose = Math.sign(f.vx) === f.facing ? 'walkFwd' : 'walkBack';
+      const movingFwd = Math.sign(f.vx) === f.facing;
+      pose = movingFwd ? (f.sprinting ? 'runFwd' : 'walkFwd') : 'walkBack';
     }
 
     applyFighterPose(
@@ -2125,7 +2286,28 @@ export class FightingGameEngine {
     const isBlocked = def.guarding && move.height !== 'low' && def.y <= 0.05 && !move.isFinisher;
 
     if (isBlocked) {
+      const blockCost =
+        move.soundWeight === 'electric' || move.soundWeight === 'launcher' ? 16 : move.soundWeight === 'heavy' ? 11 : 7;
+      this.consumeStamina(def, blockCost);
       def.hp = Math.max(1, def.hp - Math.round(move.chipDamage * def.modifiers.defenseMult));
+
+      if (def.stamina <= 0) {
+        // GUARD BREAK when defending with depleted stamina
+        def.guarding = false;
+        def.hitstunTimer = 0.56;
+        def.blockstunTimer = 0;
+        att.hitCallout = 'GUARD BREAK!';
+        def.vx = att.facing * move.knockbackX * 2.8;
+        def.flashTimer = 0.16;
+        soundEngine.playHit('heavy', true);
+        this.spawnSparks(sparkX, sparkY, sparkZ, 0xf97316, 18);
+        this.spawnShockwave(sparkX, sparkY, sparkZ, 0xf97316, 2.5, false);
+        this.triggerImpactLight(sparkX, sparkY, sparkZ, 0xf97316, 6.0);
+        this.hitstopTimer = 0.06;
+        this.emitHud();
+        return;
+      }
+
       def.blockstunTimer = move.blockstun;
       def.vx = att.facing * move.knockbackX * 2.2;
       def.flashTimer = 0.1;
@@ -2163,8 +2345,8 @@ export class FightingGameEngine {
     def.activeMove = null;
     def.queuedAction = null;
     def.flashTimer = 0.14;
-    att.rageMeter = Math.min(100, att.rageMeter + (isFinisher ? 0 : 16));
-    def.rageMeter = Math.min(100, def.rageMeter + 20);
+    att.rageMeter = Math.min(100, att.rageMeter + (isFinisher ? 0 : 12));
+    def.rageMeter = Math.min(100, def.rageMeter + 15);
 
     att.comboCount += 1;
     att.hitsLanded += 1;
@@ -2532,6 +2714,9 @@ export class FightingGameEngine {
       hp: Math.ceil(f.hp),
       maxHp: f.maxHp,
       trailHp: f.trailHp,
+      stamina: Math.round(f.stamina),
+      maxStamina: f.maxStamina,
+      exhausted: f.staminaExhausted,
       roundsWon: f.roundsWon,
       comboCount: f.comboCount,
       maxCombo: f.maxCombo,

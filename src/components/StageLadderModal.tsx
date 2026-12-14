@@ -54,7 +54,7 @@ export const StageLadderModal: React.FC<StageLadderModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-5 bg-black/82">
-      <div className="w-full max-w-5xl bg-[#0b0e17] border border-amber-400/40 rounded-xl p-3.5 sm:p-6 shadow-2xl max-h-[92vh] flex flex-col animate-modal-enter overflow-hidden">
+      <div className="w-full max-w-5xl bg-[#0b0e17] border border-amber-400/40 rounded-xl p-3.5 sm:p-6 shadow-2xl max-h-[92dvh] flex flex-col animate-modal-enter overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-white/10">
           <div className="min-w-0">
@@ -185,6 +185,9 @@ export const StageLadderModal: React.FC<StageLadderModalProps> = ({
                 <h3 className="font-display font-bold text-xl text-white leading-tight">
                   {selected.name}
                 </h3>
+                <p className="text-xs text-amber-300/90 mt-0.5 font-medium">
+                  {selected.environmentTitle}
+                </p>
                 <p className="text-xs text-stone-400 mt-0.5">
                   Arena: <span className="text-stone-200">{arena.name}</span> ({arena.country})
                 </p>

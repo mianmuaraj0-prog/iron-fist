@@ -147,9 +147,12 @@ const INITIAL_HUD: BattleHudSnapshot = {
     name: FIGHTERS[0].name,
     title: FIGHTERS[0].title,
     styleLabel: FIGHTERS[0].styleLabel,
-    hp: 100,
-    maxHp: 100,
-    trailHp: 100,
+    hp: 240,
+    maxHp: 240,
+    trailHp: 240,
+    stamina: 100,
+    maxStamina: 100,
+    exhausted: false,
     roundsWon: 0,
     comboCount: 0,
     maxCombo: 0,
@@ -167,9 +170,12 @@ const INITIAL_HUD: BattleHudSnapshot = {
     name: FIGHTERS[1].name,
     title: FIGHTERS[1].title,
     styleLabel: FIGHTERS[1].styleLabel,
-    hp: 100,
-    maxHp: 100,
-    trailHp: 100,
+    hp: 240,
+    maxHp: 240,
+    trailHp: 240,
+    stamina: 100,
+    maxStamina: 100,
+    exhausted: false,
     roundsWon: 0,
     comboCount: 0,
     maxCombo: 0,
@@ -773,7 +779,8 @@ export default function App() {
         {
           overrideTimerSeconds: stageDef.timerSeconds,
           aiAggressionScale: stageDef.aiAggression,
-          matchSubtitle: stageDef.name,
+          matchSubtitle: stageDef.environmentTitle,
+          stageVisualOverride: stageDef.visualOverride,
         },
       );
       return;
@@ -864,7 +871,8 @@ export default function App() {
       {
         overrideTimerSeconds: stageDef.timerSeconds,
         aiAggressionScale: stageDef.aiAggression,
-        matchSubtitle: `STAGE ${stageDef.stageNumber}/100 · ${stageDef.name}`,
+        matchSubtitle: `STAGE ${stageDef.stageNumber}/100 · ${stageDef.environmentTitle}`,
+        stageVisualOverride: stageDef.visualOverride,
       },
     );
   };
@@ -1264,7 +1272,7 @@ export default function App() {
     (saveData.settings.touchControlsMode === 'auto' && isTouchDevice);
 
   return (
-    <main className="relative w-screen h-[100dvh] overflow-hidden overflow-x-hidden bg-[#07080d]">
+    <main className="relative w-full h-[100dvh] max-w-full overflow-hidden bg-[#07080d]">
       {/* Isolated empty WebGL mount container */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
 

@@ -18,6 +18,10 @@ export interface FighterRig {
   hips: THREE.Group;
   torso: THREE.Group;
   head: THREE.Group;
+  leftUpperLid: THREE.Mesh | null;
+  rightUpperLid: THREE.Mesh | null;
+  leftBrow: THREE.Mesh | null;
+  rightBrow: THREE.Mesh | null;
   leftShoulder: THREE.Group;
   leftElbow: THREE.Group;
   rightShoulder: THREE.Group;
@@ -40,7 +44,9 @@ export interface FighterRig {
   dispose: () => void;
 }
 
-function createContactShadowTexture(): THREE.CanvasTexture {
+let cachedContactShadowTex: THREE.CanvasTexture | null = null;
+function getSharedContactShadowTexture(): THREE.CanvasTexture {
+  if (cachedContactShadowTex) return cachedContactShadowTex;
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;
@@ -53,6 +59,7 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  cachedContactShadowTex = tex;
   return tex;
 }
 
@@ -797,8 +804,7 @@ export function buildFighterRig(
     }),
   );
 
-  const shadowTex = createContactShadowTexture();
-  textures.push(shadowTex);
+  const shadowTex = getSharedContactShadowTexture();
   const contactShadow = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(1.55, 1.55)),
     trackMat(
@@ -1105,27 +1111,41 @@ export function buildFighterRig(
   cranium.receiveShadow = true;
   head.add(cranium);
 
-  // Real Recessed 3D Human Eyes + Subtle Eyelid Hoods (skipped if wearing full lucha mask)
+  // Real Recessed 3D Human Eyes + Articulated Eyelid Hoods & Brow Ridges (skipped if wearing full lucha mask)
+  let leftUpperLid: THREE.Mesh | null = null;
+  let rightUpperLid: THREE.Mesh | null = null;
+  let leftBrow: THREE.Mesh | null = null;
+  let rightBrow: THREE.Mesh | null = null;
   if (!(profile.style === 'lucha' && maskStyle === 'none')) {
+    const browGeo = trackGeo(new THREE.CapsuleGeometry(0.0028, 0.022, 4, 8));
     [-1, 1].forEach((side) => {
       const eyeMesh = new THREE.Mesh(
         trackGeo(new THREE.SphereGeometry(0.0122, 16, 12)),
         eyeMat,
       );
-      // Sphere front (u=0.5) is +X for standard UV unless rotated: Three.js Sphere u=0.5 is at phi=PI -> -X!
-      // Rotate Y by +PI/2 so u=0.5 (iris center) faces +Z!
+      // Sphere front (u=0.5) is +X for standard UV unless rotated: Rotate Y by +PI/2 so u=0.5 (iris center) faces +Z!
       eyeMesh.rotation.y = Math.PI / 2;
       eyeMesh.position.set(side * 0.0285, 0.181, 0.0815);
       head.add(eyeMesh);
 
       const upperLid = new THREE.Mesh(
-        trackGeo(new THREE.SphereGeometry(0.0132, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)),
+        trackGeo(new THREE.SphereGeometry(0.0132, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48)),
         skinMat,
       );
-      upperLid.position.set(side * 0.0285, 0.1825, 0.0815);
-      upperLid.rotation.x = 0.16;
+      upperLid.position.set(side * 0.0285, 0.1822, 0.0815);
+      upperLid.rotation.x = 0.14;
       upperLid.rotation.z = side * -0.08;
       head.add(upperLid);
+      if (side === -1) leftUpperLid = upperLid;
+      else rightUpperLid = upperLid;
+
+      const brow = new THREE.Mesh(browGeo, hairMat);
+      brow.position.set(side * 0.029, 0.202, 0.087);
+      brow.rotation.z = Math.PI / 2 + side * -0.09;
+      brow.scale.set(0.75, 1, 0.72);
+      head.add(brow);
+      if (side === -1) leftBrow = brow;
+      else rightBrow = brow;
     });
   }
 
@@ -1682,6 +1702,10 @@ export function buildFighterRig(
     hips,
     torso,
     head,
+    leftUpperLid,
+    rightUpperLid,
+    leftBrow,
+    rightBrow,
     leftShoulder: leftArm.shoulder,
     leftElbow: leftArm.elbow,
     rightShoulder: rightArm.shoulder,
@@ -1714,6 +1738,7 @@ export type RigPoseState =
   | 'idle'
   | 'intro'
   | 'walkFwd'
+  | 'runFwd'
   | 'walkBack'
   | 'sidestep'
   | 'guard'
@@ -1864,23 +1889,41 @@ export function applyFighterPose(
     snapSpeed = 14;
   } else if (state === 'walkFwd' || state === 'walkBack') {
     const dir = state === 'walkFwd' ? 1 : -1;
-    const cycle = Math.sin(t * 9.8 * dir);
-    const doubleStep = Math.abs(Math.cos(t * 9.8));
-    hipsY = 0.895 + doubleStep * 0.024;
-    hipsRy = 0.22 + cycle * 0.09;
-    torsoRx = dir > 0 ? 0.16 : -0.02;
-    torsoRy = -cycle * 0.14;
-    headRx = dir > 0 ? -0.12 : 0.02;
-    headRy = -(hipsRy + torsoRy) * 0.82;
-    lHipX = cycle * 0.48;
-    rHipX = -cycle * 0.48;
-    lKneeX = Math.max(0.18, -cycle * 0.48 + 0.36);
-    rKneeX = Math.max(0.18, cycle * 0.48 + 0.36);
-    lShX = -0.9 - cycle * 0.16;
-    rShX = -1.02 + cycle * 0.16;
+    const cycle = Math.sin(t * 10.6 * dir);
+    const doubleStep = Math.abs(Math.cos(t * 10.6));
+    hipsY = 0.892 + doubleStep * 0.026;
+    hipsRy = 0.22 + cycle * 0.1;
+    torsoRx = dir > 0 ? 0.17 : -0.02;
+    torsoRy = -cycle * 0.15;
+    headRx = dir > 0 ? -0.13 : 0.02;
+    headRy = -(hipsRy + torsoRy) * 0.84;
+    lHipX = cycle * 0.52;
+    rHipX = -cycle * 0.52;
+    lKneeX = Math.max(0.18, -cycle * 0.5 + 0.36);
+    rKneeX = Math.max(0.18, cycle * 0.5 + 0.36);
+    lShX = -0.9 - cycle * 0.18;
+    rShX = -1.02 + cycle * 0.18;
     lElX = -1.62;
     rElX = -1.68;
-    snapSpeed = 22;
+    snapSpeed = 24;
+  } else if (state === 'runFwd') {
+    const cycle = Math.sin(t * 15.2);
+    const strideBob = Math.abs(Math.cos(t * 15.2));
+    hipsY = 0.865 + strideBob * 0.042;
+    hipsRy = cycle * 0.12;
+    torsoRx = 0.31;
+    torsoRy = -cycle * 0.18;
+    headRx = -0.22;
+    headRy = -(hipsRy + torsoRy) * 0.85;
+    lHipX = cycle * 0.78;
+    rHipX = -cycle * 0.78;
+    lKneeX = Math.max(0.2, -cycle * 0.68 + 0.52);
+    rKneeX = Math.max(0.2, cycle * 0.68 + 0.52);
+    lShX = -0.78 - cycle * 0.55;
+    rShX = -0.82 + cycle * 0.55;
+    lElX = -1.56;
+    rElX = -1.56;
+    snapSpeed = 26;
   } else if (state === 'sidestep') {
     hipsY = 0.865 + Math.sin(progress * Math.PI) * 0.06;
     torsoRx = 0.18;
@@ -1890,7 +1933,7 @@ export function applyFighterPose(
     rHipX = 0.3;
     lKneeX = 0.65;
     rKneeX = 0.6;
-    snapSpeed = 26;
+    snapSpeed = 28;
   } else if (state === 'guard' || state === 'guardHit') {
     const recoil = state === 'guardHit' ? Math.sin(Math.min(1, progress) * Math.PI) : 0;
     hipsY = 0.855 - recoil * 0.025;
@@ -2241,6 +2284,58 @@ export function applyFighterPose(
   rig.rightHip.rotation.x = damp(rig.rightHip.rotation.x, rHipX, snapSpeed);
   rig.rightHip.rotation.z = damp(rig.rightHip.rotation.z, rHipZ, snapSpeed);
   rig.rightKnee.rotation.x = damp(rig.rightKnee.rotation.x, rKneeX, snapSpeed);
+
+  // Natural chest breathing micro-expansion
+  const breathCycle = Math.sin(t * 2.8);
+  rig.torso.scale.set(1 + breathCycle * 0.008, 1, 1 + breathCycle * 0.015);
+
+  // Lifelike facial expression & natural eye blink animation
+  const blink = Math.pow(Math.max(0, Math.sin(t * 0.92) * Math.sin(t * 2.17)), 22);
+  let targetLidRx = 0.14 + blink * 0.92;
+  let targetBrowY = 0.202;
+  let targetBrowTilt = 0.09; // positive tilts inner brow downward (focused glare)
+
+  if (state === 'hitstun' || state === 'juggled' || state === 'knockdown' || state === 'thrown') {
+    targetLidRx = 0.92; // wince / eyes shut on pain or KO
+    targetBrowY = 0.204;
+    targetBrowTilt = -0.12; // raised pain brow
+  } else if (
+    state === 'jabLeft' ||
+    state === 'crossRight' ||
+    state === 'uppercut' ||
+    state === 'kickLeft' ||
+    state === 'roundhouse' ||
+    state === 'lowSweep' ||
+    state === 'spinningKick' ||
+    state === 'lariat' ||
+    state === 'electricFist' ||
+    state === 'finisherBurst' ||
+    state === 'throwStart' ||
+    rageReady
+  ) {
+    targetLidRx = Math.max(0.28, targetLidRx); // fierce narrowed focus during strike
+    targetBrowY = 0.1985;
+    targetBrowTilt = 0.24; // intense furrowed warrior brow
+  } else if (state === 'guard' || state === 'guardHit') {
+    targetLidRx = state === 'guardHit' ? 0.68 : 0.32;
+    targetBrowY = 0.199;
+    targetBrowTilt = 0.2;
+  } else if (state === 'victory') {
+    targetLidRx = 0.11 + blink * 0.85;
+    targetBrowY = 0.2055;
+    targetBrowTilt = 0.02; // calm victorious expression
+  }
+
+  if (rig.leftUpperLid && rig.rightUpperLid) {
+    rig.leftUpperLid.rotation.x = damp(rig.leftUpperLid.rotation.x, targetLidRx, 26);
+    rig.rightUpperLid.rotation.x = damp(rig.rightUpperLid.rotation.x, targetLidRx, 26);
+  }
+  if (rig.leftBrow && rig.rightBrow) {
+    rig.leftBrow.position.y = damp(rig.leftBrow.position.y, targetBrowY, 20);
+    rig.rightBrow.position.y = damp(rig.rightBrow.position.y, targetBrowY, 20);
+    rig.leftBrow.rotation.z = damp(rig.leftBrow.rotation.z, Math.PI / 2 + targetBrowTilt, 20);
+    rig.rightBrow.rotation.z = damp(rig.rightBrow.rotation.z, Math.PI / 2 - targetBrowTilt, 20);
+  }
 
   const finalTrailColor = trailColor ?? rig.vfxTrailHex;
   const spin = progress * Math.PI * 2.5;

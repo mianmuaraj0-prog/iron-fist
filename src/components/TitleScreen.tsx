@@ -105,16 +105,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div
-      className={`absolute inset-0 z-10 flex flex-col justify-between p-3.5 sm:p-6 md:p-8 overflow-y-auto overflow-x-hidden pointer-events-none bg-gradient-to-r from-[#06070c]/88 via-[#06070c]/42 to-transparent ${
-        isNativeAndroid ? 'pb-16 sm:pb-20' : ''
+      className={`absolute inset-0 z-10 h-full flex flex-col justify-between p-2.5 sm:p-6 md:p-8 overflow-hidden pointer-events-none bg-gradient-to-r from-[#06070c]/88 via-[#06070c]/42 to-transparent ${
+        isNativeAndroid ? 'pb-14 sm:pb-20' : ''
       }`}
     >
       {/* Top Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3 shrink-0">
         <div className="pointer-events-auto min-w-0 max-w-full">
           <svg
             viewBox="0 0 560 132"
-            className="w-[220px] sm:w-[360px] md:w-[440px] h-auto drop-shadow-[0_12px_32px_rgba(0,0,0,0.9)]"
+            className="w-[168px] sm:w-[320px] md:w-[420px] h-auto drop-shadow-[0_12px_32px_rgba(0,0,0,0.9)]"
             role="img"
             aria-label="Iron Fist III"
           >
@@ -192,7 +192,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </div>
 
         {/* Top Utility Toolbar */}
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 sm:gap-2">
           {canInstallPwa && (
             <button
               type="button"
@@ -294,11 +294,11 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {/* Bottom Mode Grid & CTAs */}
-      <div className="flex flex-col items-start gap-3 max-w-5xl mt-4">
+      <div className="flex flex-col items-start gap-2 sm:gap-3 max-w-5xl w-full min-h-0 mt-2 sm:mt-4">
         <div
           role="tablist"
           aria-label="Game Mode"
-          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 w-full"
+          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2 w-full max-h-[34dvh] sm:max-h-none overflow-y-auto sm:overflow-visible scrollable-region"
         >
           {MODE_OPTIONS.map((mode) => {
             const Icon = mode.icon;
@@ -310,19 +310,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectMode(mode.id)}
-                className={`min-h-[68px] flex flex-col items-start justify-center gap-0.5 p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                className={`min-h-[48px] sm:min-h-[68px] flex flex-col items-start justify-center gap-0.5 p-2 sm:p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                   active
                     ? 'bg-gradient-to-br from-amber-500/24 to-red-600/24 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0c0e16]/92 border-white/12 hover:border-white/30'
                 }`}
               >
                 <div className="flex items-center gap-1.5">
-                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-amber-400' : 'text-stone-400'}`} />
+                  <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${active ? 'text-amber-400' : 'text-stone-400'}`} />
                   <span className="font-display font-bold text-xs sm:text-sm text-white whitespace-nowrap">
                     {mode.label}
                   </span>
                 </div>
-                <span className="text-[10px] text-stone-400 leading-tight">{mode.desc}</span>
+                <span className="text-[9px] sm:text-[10px] text-stone-400 leading-tight line-clamp-1">{mode.desc}</span>
               </button>
             );
           })}
