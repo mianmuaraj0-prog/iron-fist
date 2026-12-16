@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Check,
   CloudUpload,
+  Copy,
   Globe,
   LogIn,
   LogOut,
@@ -14,6 +16,8 @@ import {
   AuthUserInfo,
   LeaderboardRow,
   fetchGlobalLeaderboard,
+  getCurrentAuthHost,
+  loadCloudSave,
   signInAsGuest,
   signInWithFacebook,
   signInWithGoogle,
@@ -26,6 +30,7 @@ interface LeaderboardModalProps {
   progress: PlayerProgress;
   favoriteFighterId: string;
   authUser: AuthUserInfo | null;
+  onApplyCloudMerge: (cloud: Partial<PlayerProgress>) => void;
   onUpdatePlayerHandle: (handle: string) => void;
   onClose: () => void;
 }
@@ -34,6 +39,7 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   progress,
   favoriteFighterId,
   authUser,
+  onApplyCloudMerge,
   onUpdatePlayerHandle,
   onClose,
 }) => {
@@ -42,7 +48,14 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
   const [syncing, setSyncing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [copiedHost, setCopiedHost] = useState(false);
   const [handleInput, setHandleInput] = useState(progress.playerHandle || 'Contender');
+
+  useEffect(() => {
+    if (progress.playerHandle) {
+      setHandleInput(progress.playerHandle);
+    }
+  }, [progress.playerHandle]);
 
   const loadRows = useCallback(async () => {
     setLoading(true);
@@ -70,10 +83,27 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
     setStatusMsg('');
     try {
       const user = await fn();
-      setStatusMsg(`Signed in via ${user.providerLabel} as ${user.displayName}. Ready to sync!`);
+      const cloud = await loadCloudSave();
+      if (cloud) {
+        onApplyCloudMerge(cloud);
+        setStatusMsg(`Signed in via ${user.providerLabel} & restored Cloud Save for ${user.displayName}!`);
+      } else {
+        await syncPlayerToCloud(progress, favoriteFighterId);
+        setStatusMsg(`Signed in via ${user.providerLabel} as ${user.displayName} & synced!`);
+      }
+      await loadRows();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Sign-in was cancelled or blocked.');
     }
+  };
+
+  const authHost = getCurrentAuthHost();
+  const isDomainErr =
+    errorMsg.includes('Authorized domains') || errorMsg.includes('unauthorized');
+  const handleCopyHost = () => {
+    navigator.clipboard?.writeText(authHost).catch(() => {});
+    setCopiedHost(true);
+    window.setTimeout(() => setCopiedHost(false), 1800);
   };
 
   const handleSignOut = async () => {
@@ -236,8 +266,27 @@ export const LeaderboardModal: React.FC<LeaderboardModalProps> = ({
           </div>
         )}
         {errorMsg && (
-          <div className="mb-2 px-3 py-2 rounded-md bg-rose-500/15 border border-rose-400/40 text-xs text-rose-300">
-            {errorMsg}
+          <div className="mb-2 px-3 py-2 rounded-md bg-rose-500/15 border border-rose-400/40 text-xs text-rose-300 flex flex-wrap items-center justify-between gap-2">
+            <span className="flex-1 min-w-[200px]">{errorMsg}</span>
+            {isDomainErr && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleCopyHost}
+                  className="px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedHost ? 'Copied' : 'Copy Domain'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleAuth(signInAsGuest)}
+                  className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px] cursor-pointer"
+                >
+                  Guest Cloud Save
+                </button>
+              </div>
+            )}
           </div>
         )}
 

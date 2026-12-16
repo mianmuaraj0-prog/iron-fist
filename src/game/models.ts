@@ -1864,6 +1864,7 @@ export function applyFighterPose(
 
   let headRx = -0.04;
   let headRy = 0;
+  let headRz = 0;
 
   // Natural athletic boxing/MMA guard (chin tucked, elbows tight near ribs, fists by cheekbones)
   let lShX = -0.92;
@@ -1907,23 +1908,26 @@ export function applyFighterPose(
     const isHighKick = style === 'taekwondo' || style === 'capoeira';
     const isHeavy = style === 'lucha' || style === 'dambeBrawler' || style === 'muaythai';
 
-    // Realistic grounded combat rhythm (subtle breathing + athletic weight transfer, not toy bouncing)
+    // Realistic grounded combat rhythm (subtle breathing + athletic hip/shoulder counter-shift)
     hipsY = (isLowShinobi ? 0.855 : isHeavy ? 0.895 : 0.915) + microBob * (isHighKick ? 0.012 : 0.007);
-    hipsX = weightShift * (style === 'capoeira' ? 0.045 : 0.014);
-    hipsRy = style === 'capoeira' ? weightShift * 0.28 : isHighKick ? 0.4 + weightShift * 0.05 : 0.34 + weightShift * 0.04;
+    hipsX = weightShift * (style === 'capoeira' ? 0.048 : 0.016);
+    hipsRy = style === 'capoeira' ? weightShift * 0.28 : isHighKick ? 0.4 + weightShift * 0.055 : 0.34 + weightShift * 0.045;
+    hipsRz = weightShift * (style === 'capoeira' ? 0.065 : 0.024);
     torsoRx = (isLowShinobi ? 0.22 : 0.1) + breath * 0.022;
     torsoRy = style === 'capoeira' ? -weightShift * 0.2 : -0.18;
-    // Eyes locked straight ahead onto opponent despite torso angle
+    torsoRz = -hipsRz * 0.65;
+    // Eyes locked straight ahead onto opponent despite torso angle & subtle athletic head slip
     headRx = -0.08 - breath * 0.018;
     headRy = -(hipsRy + torsoRy) * 0.85;
+    headRz = -weightShift * 0.035;
 
     lShX = (isHeavy ? -1.06 : -0.92) + breath * 0.035 + microBob * 0.025;
     rShX = (isHeavy ? -1.18 : -1.06) + breath * 0.03 - microBob * 0.025;
     lElX = isHeavy ? -1.74 : -1.58;
     rElX = isHeavy ? -1.78 : -1.68;
 
-    lHipX = (isLowShinobi ? -0.46 : -0.32) + weightShift * (style === 'capoeira' ? 0.12 : 0.025);
-    rHipX = (isLowShinobi ? 0.34 : 0.26) - weightShift * (style === 'capoeira' ? 0.12 : 0.025);
+    lHipX = (isLowShinobi ? -0.46 : -0.32) + weightShift * (style === 'capoeira' ? 0.12 : 0.028);
+    rHipX = (isLowShinobi ? 0.34 : 0.26) - weightShift * (style === 'capoeira' ? 0.12 : 0.028);
     lKneeX = isLowShinobi ? 0.7 : 0.46;
     rKneeX = isLowShinobi ? 0.58 : 0.4;
     lAnkleX = -(lHipX + lKneeX) * 0.65;
@@ -1953,20 +1957,23 @@ export function applyFighterPose(
     const cycle = Math.sin(t * 10.6 * dir);
     const stride = Math.cos(t * 10.6 * dir);
     const doubleStep = Math.abs(Math.cos(t * 10.6));
-    hipsY = 0.892 + doubleStep * 0.026;
-    hipsRy = 0.22 + cycle * 0.1;
+    hipsY = 0.892 + doubleStep * 0.028;
+    hipsRy = 0.22 + cycle * 0.11;
+    hipsRz = -stride * 0.035;
     torsoRx = dir > 0 ? 0.17 : -0.02;
     torsoRy = -cycle * 0.15;
+    torsoRz = stride * 0.035;
     headRx = dir > 0 ? -0.13 : 0.02;
     headRy = -(hipsRy + torsoRy) * 0.84;
-    lHipX = cycle * 0.52;
-    rHipX = -cycle * 0.52;
-    lKneeX = Math.max(0.18, -cycle * 0.5 + 0.36);
-    rKneeX = Math.max(0.18, cycle * 0.5 + 0.36);
+    headRz = -stride * 0.02;
+    lHipX = cycle * 0.54;
+    rHipX = -cycle * 0.54;
+    lKneeX = Math.max(0.18, -cycle * 0.52 + 0.38);
+    rKneeX = Math.max(0.18, cycle * 0.52 + 0.38);
     lAnkleX = stride * 0.34 - lKneeX * 0.35;
     rAnkleX = -stride * 0.34 - rKneeX * 0.35;
-    lShX = -0.9 - cycle * 0.18;
-    rShX = -1.02 + cycle * 0.18;
+    lShX = -0.9 - cycle * 0.22;
+    rShX = -1.02 + cycle * 0.22;
     lElX = -1.62;
     rElX = -1.68;
     snapSpeed = 24;
@@ -1974,20 +1981,22 @@ export function applyFighterPose(
     const cycle = Math.sin(t * 15.2);
     const stride = Math.cos(t * 15.2);
     const strideBob = Math.abs(Math.cos(t * 15.2));
-    hipsY = 0.865 + strideBob * 0.042;
-    hipsRy = cycle * 0.12;
+    hipsY = 0.865 + strideBob * 0.046;
+    hipsRy = cycle * 0.14;
+    hipsRz = -stride * 0.05;
     torsoRx = 0.31;
-    torsoRy = -cycle * 0.18;
+    torsoRy = -cycle * 0.2;
+    torsoRz = stride * 0.05;
     headRx = -0.22;
     headRy = -(hipsRy + torsoRy) * 0.85;
-    lHipX = cycle * 0.78;
-    rHipX = -cycle * 0.78;
-    lKneeX = Math.max(0.2, -cycle * 0.68 + 0.52);
-    rKneeX = Math.max(0.2, cycle * 0.68 + 0.52);
+    lHipX = cycle * 0.82;
+    rHipX = -cycle * 0.82;
+    lKneeX = Math.max(0.2, -cycle * 0.72 + 0.54);
+    rKneeX = Math.max(0.2, cycle * 0.72 + 0.54);
     lAnkleX = stride * 0.45 - 0.12;
     rAnkleX = -stride * 0.45 - 0.12;
-    lShX = -0.78 - cycle * 0.55;
-    rShX = -0.82 + cycle * 0.55;
+    lShX = -0.78 - cycle * 0.58;
+    rShX = -0.82 + cycle * 0.58;
     lElX = -1.56;
     rElX = -1.56;
     snapSpeed = 26;
@@ -1995,7 +2004,9 @@ export function applyFighterPose(
     hipsY = 0.865 + Math.sin(progress * Math.PI) * 0.06;
     torsoRx = 0.18;
     hipsRz = Math.sin(progress * Math.PI) * 0.16;
+    torsoRz = -hipsRz * 0.4;
     headRy = -0.16;
+    headRz = -hipsRz * 0.5;
     lHipX = -0.4;
     rHipX = 0.3;
     lKneeX = 0.65;
@@ -2040,12 +2051,15 @@ export function applyFighterPose(
     hipsRy = 0.28 - ext * 0.62;
     torsoRy = -ext * 0.56;
     torsoRx = 0.12 + fwd * 0.16;
+    torsoRz = -fwd * 0.08;
     headRx = -0.12;
     headRy = -(hipsRy + torsoRy) * 0.92;
+    headRz = fwd * 0.1;
     lShX = -0.92 - ext * 0.82;
+    lShY = 0.28 - fwd * 0.42;
     lShZ = 0.2 - fwd * 0.24;
     lElX = -1.52 + fwd * 1.44;
-    lWristZ = fwd * 0.28;
+    lWristZ = fwd * 0.32;
     // Right hand stays glued tight to chin!
     rShX = -1.24;
     rShZ = -0.18;
@@ -2055,15 +2069,18 @@ export function applyFighterPose(
   } else if (state === 'crossRight') {
     const ext = strikeCurve(progress, 0.36);
     const fwd = Math.max(0, ext);
-    hipsRy = -0.26 + ext * 0.78;
+    hipsRy = -0.26 + ext * 0.8;
     torsoRy = ext * 0.68;
     torsoRx = 0.14 + fwd * 0.22;
+    torsoRz = fwd * 0.11;
     headRx = -0.14;
     headRy = -(hipsRy + torsoRy) * 0.92;
+    headRz = -fwd * 0.12;
     rShX = -0.96 - ext * 0.84;
+    rShY = -0.28 + fwd * 0.44;
     rShZ = -0.2 + fwd * 0.24;
     rElX = -1.56 + fwd * 1.48;
-    rWristZ = -fwd * 0.32;
+    rWristZ = -fwd * 0.34;
     lShX = -1.22;
     lShZ = 0.16;
     lElX = -1.92;
@@ -2077,7 +2094,9 @@ export function applyFighterPose(
     hipsRy = 0.46 * ext;
     torsoRx = 0.24 - thrust * 0.46;
     torsoRy = 0.6 * ext;
+    torsoRz = thrust * 0.12;
     headRy = -(hipsRy + torsoRy) * 0.88;
+    headRz = -thrust * 0.08;
     rShX = -0.6 - thrust * 2.12;
     rShZ = -0.1;
     rElX = -1.35 + thrust * 0.96;
@@ -2094,8 +2113,11 @@ export function applyFighterPose(
     const k = Math.max(0, ext);
     hipsY = 0.92 + k * 0.05;
     hipsRy = -0.5 * ext;
+    hipsRz = 0.12 * k;
     torsoRx = -0.22 * k;
+    torsoRz = -0.08 * k;
     headRy = -hipsRy * 0.85;
+    headRz = -0.08 * k;
     lHipX = -0.26 - k * 1.42;
     lKneeX = 0.44 - k * 0.4;
     lAnkleX = k * 0.56;
@@ -2112,7 +2134,9 @@ export function applyFighterPose(
     hipsRy = -1.28 * ext;
     hipsRz = -0.4 * k;
     torsoRx = -0.28 * k;
+    torsoRz = 0.18 * k;
     headRy = -hipsRy * 0.8;
+    headRz = 0.16 * k;
     rHipX = -k * 1.5;
     rHipZ = k * 0.56;
     rKneeX = 0.08;
@@ -2246,7 +2270,9 @@ export function applyFighterPose(
     hipsY = 0.875;
     torsoRx = -0.46 * recoil;
     torsoRy = -0.32 * recoil;
+    torsoRz = 0.14 * recoil;
     headRx = -0.48 * recoil;
+    headRz = -0.22 * recoil;
     lShX = -0.45;
     lShZ = 0.68 * recoil;
     rShX = -0.45;
@@ -2292,6 +2318,7 @@ export function applyFighterPose(
     snapSpeed = 16;
   } else if (state === 'victory') {
     const pulse = Math.sin(t * 2.8);
+    headRz = -0.05 + pulse * 0.025;
     if (style === 'lucha' || style === 'muaythai' || style === 'dambeBrawler') {
       hipsY = 0.94;
       hipsRy = 0.12;
@@ -2358,6 +2385,7 @@ export function applyFighterPose(
 
   rig.head.rotation.x = damp(rig.head.rotation.x, headRx, snapSpeed);
   rig.head.rotation.y = damp(rig.head.rotation.y, headRy, snapSpeed);
+  rig.head.rotation.z = damp(rig.head.rotation.z, headRz, snapSpeed);
 
   rig.leftShoulder.rotation.x = damp(rig.leftShoulder.rotation.x, lShX, snapSpeed);
   rig.leftShoulder.rotation.y = damp(rig.leftShoulder.rotation.y, lShY, snapSpeed);

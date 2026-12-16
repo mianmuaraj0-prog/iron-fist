@@ -11,6 +11,7 @@ import {
   Swords,
   X,
 } from 'lucide-react';
+import { COSMETIC_ITEMS } from '../game/catalog';
 import { FIGHTERS, STAGES, STORY_STAGES_100, type StoryStageDef } from '../game/fighters';
 import type { PlayerProgress } from '../game/storage';
 
@@ -50,6 +51,9 @@ export const StageLadderModal: React.FC<StageLadderModalProps> = ({
   const selectedCleared = selected.stageNumber <= progress.storyStageCleared;
   const unlockedFighter = selected.unlockFighterId
     ? FIGHTERS.find((f) => f.id === selected.unlockFighterId)
+    : null;
+  const unlockedCosmetic = selected.unlockCosmeticId
+    ? COSMETIC_ITEMS.find((c) => c.id === selected.unlockCosmeticId)
     : null;
 
   return (
@@ -213,9 +217,9 @@ export const StageLadderModal: React.FC<StageLadderModalProps> = ({
                     Unlocks Fighter: {unlockedFighter.name}
                   </div>
                 )}
-                {selected.unlockCosmeticId && (
+                {unlockedCosmetic && (
                   <div className="text-sky-300 font-semibold">
-                    Unlocks Cosmetic Gear: {selected.unlockCosmeticId}
+                    Unlocks Cosmetic Gear: {unlockedCosmetic.name}
                   </div>
                 )}
               </div>

@@ -205,14 +205,13 @@ export function createFighterTextures(
     });
   }
 
-  // Ultra-fine natural skin pores & subtle capillary micro-variation
-  for (let i = 0; i < 1200; i++) {
+  // Fast ultra-fine natural skin pores & subtle capillary micro-variation
+  for (let i = 0; i < 900; i++) {
     const px = hash2D(i, 1.7) * 512;
     const py = hash2D(i, 3.1) * 512;
-    sCtx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.022)' : 'rgba(255,235,220,0.02)';
-    sCtx.beginPath();
-    sCtx.arc(px, py, 1.2 + hash2D(i, 5.3) * 1.4, 0, Math.PI * 2);
-    sCtx.fill();
+    const sz = 1.6 + hash2D(i, 5.3) * 1.4;
+    sCtx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.022)' : 'rgba(255,235,220,0.022)';
+    sCtx.fillRect(px, py, sz, sz);
   }
 
   const skinMap = new THREE.CanvasTexture(skinCanvas);
@@ -438,27 +437,53 @@ export function createFighterTextures(
     fCtx.stroke();
   }
 
-  // Soft natural hairline fade around back/top/sides (replaces giant solid fillRect blocks)
-  const topHairGrad = fCtx.createLinearGradient(0, 0, 0, 185);
-  topHairGrad.addColorStop(0, rgba(hairCol, 0.96));
-  topHairGrad.addColorStop(0.72, rgba(hairCol, 0.82));
-  topHairGrad.addColorStop(1, 'rgba(0,0,0,0)');
-  fCtx.fillStyle = topHairGrad;
-  fCtx.fillRect(0, 0, 1024, 185);
+  // Subtle natural nasolabial fold & temple contour for expressive photoreal cheeks
+  [-1, 1].forEach((side) => {
+    fCtx.strokeStyle = rgba(shadowCol, isFemale ? 0.16 : 0.24);
+    fCtx.lineWidth = isFemale ? 2.2 : 2.8;
+    fCtx.lineCap = 'round';
+    fCtx.beginPath();
+    fCtx.moveTo(cx + side * 14, cy + 28);
+    fCtx.quadraticCurveTo(cx + side * 30, cy + 44, cx + side * 26, cy + 62);
+    fCtx.stroke();
+  });
 
-  const sideHairL = fCtx.createLinearGradient(0, 0, 325, 0);
-  sideHairL.addColorStop(0, rgba(hairCol, 0.96));
-  sideHairL.addColorStop(0.78, rgba(hairCol, 0.82));
-  sideHairL.addColorStop(1, 'rgba(0,0,0,0)');
-  fCtx.fillStyle = sideHairL;
-  fCtx.fillRect(0, 0, 325, 512);
+  // Soft organic contoured hairline (eliminates harsh horizontal/vertical rectangle seams across temples & forehead)
+  const hairBaseRgba = rgba(hairCol, 0.96);
+  const hairFadeRgba = rgba(hairCol, 0.78);
+  fCtx.save();
+  const faceOpening = new Path2D();
+  faceOpening.rect(0, 0, 1024, 512);
+  // Sculpted egg/heart-shaped facial skin window centered over brows, cheeks & jaw
+  faceOpening.moveTo(cx, cy - 84);
+  faceOpening.bezierCurveTo(cx + 96, cy - 86, cx + 136, cy - 42, cx + 132, cy + 16);
+  faceOpening.bezierCurveTo(cx + 128, cy + 78, cx + 82, cy + 146, cx, cy + 160);
+  faceOpening.bezierCurveTo(cx - 82, cy + 146, cx - 128, cy + 78, cx - 132, cy + 16);
+  faceOpening.bezierCurveTo(cx - 136, cy - 42, cx - 96, cy - 86, cx, cy - 84);
+  faceOpening.closePath();
 
-  const sideHairR = fCtx.createLinearGradient(1024, 0, 699, 0);
-  sideHairR.addColorStop(0, rgba(hairCol, 0.96));
-  sideHairR.addColorStop(0.78, rgba(hairCol, 0.82));
-  sideHairR.addColorStop(1, 'rgba(0,0,0,0)');
-  fCtx.fillStyle = sideHairR;
-  fCtx.fillRect(699, 0, 325, 512);
+  const craniumHairGrad = fCtx.createRadialGradient(cx, cy + 12, 118, cx, cy - 20, 290);
+  craniumHairGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  craniumHairGrad.addColorStop(0.28, hairFadeRgba);
+  craniumHairGrad.addColorStop(0.7, hairBaseRgba);
+  craniumHairGrad.addColorStop(1, hairBaseRgba);
+  fCtx.fillStyle = craniumHairGrad;
+  fCtx.fill(faceOpening, 'evenodd');
+
+  // Fine organic baby-hair wisps softening the upper hairline transition
+  fCtx.strokeStyle = rgba(hairCol, 0.32);
+  fCtx.lineWidth = 1.25;
+  for (let i = 0; i < 64; i++) {
+    const t = i / 63;
+    const angle = -Math.PI * 0.85 + t * Math.PI * 0.7;
+    const hx = cx + Math.cos(angle) * 116;
+    const hy = cy - 18 + Math.sin(angle) * 70;
+    fCtx.beginPath();
+    fCtx.moveTo(hx, hy - 8);
+    fCtx.lineTo(hx + (hash2D(i, 4.7) - 0.5) * 8, hy + 5 + hash2D(i, 2.1) * 5);
+    fCtx.stroke();
+  }
+  fCtx.restore();
 
   const faceMap = new THREE.CanvasTexture(faceCanvas);
   faceMap.colorSpace = THREE.SRGBColorSpace;
@@ -598,13 +623,11 @@ export function createFighterTextures(
   lCtx.scale(0.5, 0.5);
   lCtx.fillStyle = glovesHex;
   lCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 650; i++) {
     const lx = hash2D(i, 4.1) * 256;
     const ly = hash2D(i, 9.4) * 256;
-    lCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
-    lCtx.beginPath();
-    lCtx.arc(lx, ly, 1.8, 0, Math.PI * 2);
-    lCtx.fill();
+    lCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.085)';
+    lCtx.fillRect(lx, ly, 2.4, 2.4);
   }
   const leatherMap = new THREE.CanvasTexture(lthCanvas);
   leatherMap.colorSpace = THREE.SRGBColorSpace;

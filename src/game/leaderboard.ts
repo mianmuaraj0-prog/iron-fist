@@ -1,7 +1,9 @@
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInAnonymously,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -27,6 +29,7 @@ import {
   handleFirestoreError,
 } from '../firebase';
 import {
+  FighterUpgradeLevels,
   PlayerProgress,
   computeFighterCombatStats,
   computeTournamentRank,
@@ -73,6 +76,30 @@ function mapUser(u: User | null): AuthUserInfo | null {
   };
 }
 
+export function getCurrentAuthHost(): string {
+  return typeof window !== 'undefined' && window.location.hostname
+    ? window.location.hostname
+    : 'localhost';
+}
+
+export function isEmbeddedIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export async function checkAuthRedirectResult(): Promise<AuthUserInfo | null> {
+  try {
+    const res = await getRedirectResult(auth);
+    return res?.user ? mapUser(res.user) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function subscribeAuthState(cb: (user: AuthUserInfo | null) => void): () => void {
   return onAuthStateChanged(auth, (u) => cb(mapUser(u)));
 }
@@ -86,7 +113,7 @@ function mapAuthError(err: unknown, providerName: 'Google' | 'Facebook' | 'Guest
 
   if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
     return new Error(
-      `${providerName} sign-in popup was blocked by your browser. Allow popups for this site and try again.`,
+      `${providerName} sign-in popup was blocked by your browser. Allow popups for "${getCurrentAuthHost()}" or use Guest Cloud Save.`,
     );
   }
   if (
@@ -98,9 +125,14 @@ function mapAuthError(err: unknown, providerName: 'Google' | 'Facebook' | 'Guest
     return new Error(`${providerName} sign-in was cancelled before completion.`);
   }
   if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
-    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    const host = getCurrentAuthHost();
     return new Error(
-      `Domain "${host}" is not yet authorized in Firebase Console -> Authentication -> Settings -> Authorized domains.`,
+      `Domain "${host}" is not authorized for ${providerName} OAuth yet. Add "${host}" in Firebase Console -> Authentication -> Settings -> Authorized domains, or continue with Instant Cloud Guest Save.`,
+    );
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return new Error(
+      'An account already exists with the same email address using another sign-in provider. Sign in with Google first or check your Firebase account linking settings.',
     );
   }
   if (
@@ -111,7 +143,9 @@ function mapAuthError(err: unknown, providerName: 'Google' | 'Facebook' | 'Guest
     msg.includes('configuration-not-found')
   ) {
     return new Error(
-      `Enable ${providerName} sign-in in Firebase Console -> Authentication -> Sign-in method.`,
+      `Enable ${providerName} sign-in in Firebase Console -> Authentication -> Sign-in method${
+        providerName === 'Facebook' ? ' (with your Facebook App ID & Secret)' : ''
+      }.`,
     );
   }
   if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
@@ -128,6 +162,14 @@ export async function signInWithGoogle(): Promise<AuthUserInfo> {
     if (!info) throw new Error('Google sign-in did not return an authenticated user.');
     return info;
   } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    // On standalone mobile/desktop tabs where popup is blocked, seamlessly fall back to redirect
+    if (code === 'auth/popup-blocked' && !isEmbeddedIframe()) {
+      await signInWithRedirect(auth, googleProvider);
+    }
     throw mapAuthError(err, 'Google');
   }
 }
@@ -139,6 +181,13 @@ export async function signInWithFacebook(): Promise<AuthUserInfo> {
     if (!info) throw new Error('Facebook sign-in did not return an authenticated user.');
     return info;
   } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    if (code === 'auth/popup-blocked' && !isEmbeddedIframe()) {
+      await signInWithRedirect(auth, facebookProvider);
+    }
     throw mapAuthError(err, 'Facebook');
   }
 }
@@ -216,6 +265,18 @@ export async function loadCloudSave(): Promise<Partial<PlayerProgress> | null> {
     if (typeof data.skillPoints === 'number') out.skillPoints = data.skillPoints;
     if (typeof data.battlePassXp === 'number') out.battlePassXp = data.battlePassXp;
     if (typeof data.battlePassPremium === 'boolean') out.battlePassPremium = data.battlePassPremium;
+    if (typeof data.highestCombo === 'number') out.highestCombo = data.highestCombo;
+    if (typeof data.throwsLanded === 'number') out.throwsLanded = data.throwsLanded;
+    if (typeof data.countersLanded === 'number') out.countersLanded = data.countersLanded;
+    if (typeof data.finishersLanded === 'number') out.finishersLanded = data.finishersLanded;
+    if (typeof data.collectiblesPickedUp === 'number') out.collectiblesPickedUp = data.collectiblesPickedUp;
+    if (typeof data.winStreak === 'number') out.winStreak = data.winStreak;
+    if (typeof data.bestStreak === 'number') out.bestStreak = data.bestStreak;
+    if (typeof data.rageBoostCharges === 'number') out.rageBoostCharges = data.rageBoostCharges;
+    if (typeof data.doubleRewardMatches === 'number') out.doubleRewardMatches = data.doubleRewardMatches;
+    if (typeof data.spinTickets === 'number') out.spinTickets = data.spinTickets;
+    if (typeof data.lastUpdated === 'number') out.lastUpdated = data.lastUpdated;
+
     if (Array.isArray(data.unlockedFighters)) {
       out.unlockedFighters = data.unlockedFighters.filter((v): v is string => typeof v === 'string');
     }
@@ -224,16 +285,99 @@ export async function loadCloudSave(): Promise<Partial<PlayerProgress> | null> {
         (v): v is PlayerProgress['unlockedStages'][number] => typeof v === 'string',
       );
     }
+    if (Array.isArray(data.unlockedTournaments)) {
+      out.unlockedTournaments = data.unlockedTournaments.filter((v): v is string => typeof v === 'string');
+    }
+    if (Array.isArray(data.stagesWon)) {
+      out.stagesWon = data.stagesWon.filter(
+        (v): v is PlayerProgress['stagesWon'][number] => typeof v === 'string',
+      );
+    }
     if (Array.isArray(data.ownedCosmetics)) {
       out.unlockedCosmetics = data.ownedCosmetics.filter((v): v is string => typeof v === 'string');
     }
     if (Array.isArray(data.claimedAchievements)) {
       out.claimedAchievements = data.claimedAchievements.filter((v): v is string => typeof v === 'string');
     }
+    if (Array.isArray(data.claimedEventTiers)) {
+      out.claimedEventTiers = data.claimedEventTiers.filter((v): v is string => typeof v === 'string');
+    }
+    if (Array.isArray(data.claimedBpFree)) {
+      out.claimedBpFree = data.claimedBpFree.filter((v): v is number => typeof v === 'number');
+    }
+    if (Array.isArray(data.claimedBpPaid)) {
+      out.claimedBpPaid = data.claimedBpPaid.filter((v): v is number => typeof v === 'number');
+    }
+
+    if (data.fighterUpgrades && typeof data.fighterUpgrades === 'object') {
+      const upg: Record<string, FighterUpgradeLevels> = {};
+      for (const [k, val] of Object.entries(data.fighterUpgrades as Record<string, unknown>)) {
+        if (val && typeof val === 'object') {
+          const obj = val as Record<string, unknown>;
+          upg[k] = {
+            strength: typeof obj.strength === 'number' ? obj.strength : 1,
+            speed: typeof obj.speed === 'number' ? obj.speed : 1,
+            defense: typeof obj.defense === 'number' ? obj.defense : 1,
+            stamina: typeof obj.stamina === 'number' ? obj.stamina : 1,
+            special: typeof obj.special === 'number' ? obj.special : 1,
+          };
+        }
+      }
+      out.fighterUpgrades = upg;
+    }
+
+    if (data.fighterXp && typeof data.fighterXp === 'object') {
+      const fx: Record<string, number> = {};
+      for (const [k, val] of Object.entries(data.fighterXp as Record<string, unknown>)) {
+        if (typeof val === 'number') fx[k] = val;
+      }
+      out.fighterXp = fx;
+    }
+
+    if (data.fighterWins && typeof data.fighterWins === 'object') {
+      const fw: Record<string, number> = {};
+      for (const [k, val] of Object.entries(data.fighterWins as Record<string, unknown>)) {
+        if (typeof val === 'number') fw[k] = val;
+      }
+      out.fighterWins = fw;
+    }
+
+    if (data.fighterSkillNodes && typeof data.fighterSkillNodes === 'object') {
+      const nodes: Record<string, string[]> = {};
+      for (const [k, val] of Object.entries(data.fighterSkillNodes as Record<string, unknown>)) {
+        if (Array.isArray(val)) {
+          nodes[k] = val.filter((s): s is string => typeof s === 'string');
+        }
+      }
+      out.fighterSkillNodes = nodes;
+    }
+
+    if (data.equippedCosmetics && typeof data.equippedCosmetics === 'object') {
+      out.equippedCosmetics = data.equippedCosmetics as PlayerProgress['equippedCosmetics'];
+    }
+
+    if (data.dailyReward && typeof data.dailyReward === 'object') {
+      const dr = data.dailyReward as Record<string, unknown>;
+      out.dailyReward = {
+        streakDay:
+          typeof dr.streakDay === 'number'
+            ? dr.streakDay
+            : typeof dr.streak === 'number'
+              ? dr.streak
+              : 0,
+        lastClaimDate: typeof dr.lastClaimDate === 'string' ? dr.lastClaimDate : '',
+      };
+    }
+
     return out;
   } catch (error) {
     handleFirestoreError(error, OperationType.GET, userPath);
   }
+}
+
+function clampMapKeys<T>(record: Record<string, T>, maxKeys = 64): Record<string, T> {
+  const entries = Object.entries(record).slice(0, maxKeys);
+  return Object.fromEntries(entries);
 }
 
 export async function syncPlayerToCloud(
@@ -255,27 +399,31 @@ export async function syncPlayerToCloud(
     ? progress.playerId
     : 'IF-000001';
 
-  const wins = Math.max(0, Math.min(100000, Math.floor(progress.totalWins)));
-  const totalMatches = Math.max(wins, Math.min(200000, Math.floor(progress.matchesPlayed)));
-  const points = Math.max(0, Math.min(100000000, Math.floor(progress.points)));
-  const coins = Math.max(0, Math.min(100000000, Math.floor(progress.coins)));
-  const gems = Math.max(0, Math.min(10000000, Math.floor(progress.gems)));
-  const xp = Math.max(0, Math.min(1000000, Math.floor(progress.xp)));
-  const level = Math.max(1, Math.min(99, Math.floor(progress.level)));
-  const storyStageCleared = Math.max(0, Math.min(100, Math.floor(progress.storyStageCleared)));
-  const bestSurvivalWave = Math.max(0, Math.min(999, Math.floor(progress.bestSurvivalWave)));
-  const rankedMmr = Math.max(0, Math.min(10000, Math.floor(progress.rankedMmr)));
-  const rankedWins = Math.max(0, Math.min(100000, Math.floor(progress.rankedWins)));
-  const rankedLosses = Math.max(0, Math.min(100000, Math.floor(progress.rankedLosses)));
-  const skillPoints = Math.max(0, Math.min(5000, Math.floor(progress.skillPoints)));
-  const battlePassXp = Math.max(0, Math.min(1000000, Math.floor(progress.battlePassXp)));
+  const clampInt = (n: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, Math.floor(Number.isFinite(n) ? n : min)));
+
+  const wins = clampInt(progress.totalWins, 0, 100000);
+  const totalMatches = Math.max(wins, clampInt(progress.matchesPlayed, 0, 200000));
+  const points = clampInt(progress.points, 0, 100000000);
+  const coins = clampInt(progress.coins, 0, 100000000);
+  const gems = clampInt(progress.gems, 0, 10000000);
+  const xp = clampInt(progress.xp, 0, 1000000);
+  const level = clampInt(progress.level, 1, 99);
+  const storyStageCleared = clampInt(progress.storyStageCleared, 0, 100);
+  const bestSurvivalWave = clampInt(progress.bestSurvivalWave, 0, 999);
+  const rankedMmr = clampInt(progress.rankedMmr, 0, 10000);
+  const rankedWins = clampInt(progress.rankedWins, 0, 100000);
+  const rankedLosses = clampInt(progress.rankedLosses, 0, 100000);
+  const skillPoints = clampInt(progress.skillPoints, 0, 5000);
+  const battlePassXp = clampInt(progress.battlePassXp, 0, 1000000);
   const battlePassPremium = Boolean(progress.battlePassPremium);
 
   const rawRank = computeTournamentRank(wins, level).trim();
   const rankTitle = rawRank.length >= 2 ? rawRank.slice(0, 40) : 'Initiate';
-  const powerRating = Math.max(
+  const powerRating = clampInt(
+    computeFighterCombatStats(progress, safeFighterId).powerRating,
     0,
-    Math.min(10000, Math.floor(computeFighterCombatStats(progress, safeFighterId).powerRating)),
+    10000,
   );
 
   // 1. Sync public zero-PII leaderboard entry
@@ -337,11 +485,6 @@ export async function syncPlayerToCloud(
       ? user.email
       : undefined;
 
-  const unlockedFighters = progress.unlockedFighters.slice(0, 64);
-  const unlockedStages = progress.unlockedStages.slice(0, 32);
-  const ownedCosmetics = progress.unlockedCosmetics.slice(0, 128);
-  const claimedAchievements = progress.claimedAchievements.slice(0, 64);
-
   try {
     const sharedFields: Record<string, unknown> = {
       displayName,
@@ -361,10 +504,35 @@ export async function syncPlayerToCloud(
       skillPoints,
       battlePassXp,
       battlePassPremium,
-      unlockedFighters,
-      unlockedStages,
-      ownedCosmetics,
-      claimedAchievements,
+      highestCombo: clampInt(progress.highestCombo, 0, 9999),
+      throwsLanded: clampInt(progress.throwsLanded, 0, 100000),
+      countersLanded: clampInt(progress.countersLanded, 0, 100000),
+      finishersLanded: clampInt(progress.finishersLanded, 0, 100000),
+      collectiblesPickedUp: clampInt(progress.collectiblesPickedUp, 0, 100000),
+      winStreak: clampInt(progress.winStreak, 0, 10000),
+      bestStreak: clampInt(progress.bestStreak, 0, 10000),
+      rageBoostCharges: clampInt(progress.rageBoostCharges, 0, 999),
+      doubleRewardMatches: clampInt(progress.doubleRewardMatches, 0, 999),
+      spinTickets: clampInt(progress.spinTickets, 0, 999),
+      lastUpdated: clampInt(progress.lastUpdated || Date.now(), 0, 9999999999999),
+      unlockedFighters: progress.unlockedFighters.slice(0, 64),
+      unlockedStages: progress.unlockedStages.slice(0, 32),
+      unlockedTournaments: progress.unlockedTournaments.slice(0, 16),
+      stagesWon: progress.stagesWon.slice(0, 32),
+      ownedCosmetics: progress.unlockedCosmetics.slice(0, 128),
+      claimedAchievements: progress.claimedAchievements.slice(0, 64),
+      claimedEventTiers: progress.claimedEventTiers.slice(0, 16),
+      claimedBpFree: progress.claimedBpFree.slice(0, 50),
+      claimedBpPaid: progress.claimedBpPaid.slice(0, 50),
+      fighterUpgrades: clampMapKeys(progress.fighterUpgrades, 64),
+      fighterXp: clampMapKeys(progress.fighterXp, 64),
+      fighterWins: clampMapKeys(progress.fighterWins, 64),
+      fighterSkillNodes: clampMapKeys(progress.fighterSkillNodes, 64),
+      equippedCosmetics: clampMapKeys(progress.equippedCosmetics, 64),
+      dailyReward: {
+        streakDay: clampInt(progress.dailyReward?.streakDay ?? 0, 0, 999),
+        lastClaimDate: String(progress.dailyReward?.lastClaimDate ?? '').slice(0, 20),
+      },
       updatedAt: serverTimestamp(),
     };
     if (validEmail) sharedFields.email = validEmail;

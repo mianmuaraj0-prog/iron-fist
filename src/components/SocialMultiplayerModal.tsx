@@ -23,6 +23,7 @@ import {
 import { FIGHTERS, STAGES, type StageId } from '../game/fighters';
 import {
   type AuthUserInfo,
+  getCurrentAuthHost,
   loadCloudSave,
   signInAsGuest,
   signInWithFacebook,
@@ -95,11 +96,18 @@ export const SocialMultiplayerModal: React.FC<SocialMultiplayerModalProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedHost, setCopiedHost] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Public profile & Clan
   const [myPublic, setMyPublic] = useState<PublicPlayerProfile | null>(null);
   const [handleInput, setHandleInput] = useState(progress.playerHandle || 'Contender');
+
+  useEffect(() => {
+    if (progress.playerHandle) {
+      setHandleInput(progress.playerHandle);
+    }
+  }, [progress.playerHandle]);
 
   // Rooms
   const [openRooms, setOpenRooms] = useState<MatchRoomRecord[]>([]);
@@ -470,7 +478,25 @@ export const SocialMultiplayerModal: React.FC<SocialMultiplayerModalProps> = ({
             )}
           </div>
           {statusMsg && <div className="text-xs text-emerald-300">{statusMsg}</div>}
-          {errorMsg && <div className="text-xs text-rose-300">{errorMsg}</div>}
+          {errorMsg && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-rose-300">
+              <span>{errorMsg}</span>
+              {(errorMsg.includes('Authorized domains') || errorMsg.includes('unauthorized')) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(getCurrentAuthHost()).catch(() => {});
+                    setCopiedHost(true);
+                    window.setTimeout(() => setCopiedHost(false), 1800);
+                  }}
+                  className="px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedHost ? 'Copied Domain' : 'Copy Domain'}</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Section Tabs */}

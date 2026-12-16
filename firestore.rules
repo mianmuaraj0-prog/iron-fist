@@ -43,6 +43,10 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
     }
 
+    function isIntList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is int);
+    }
+
     // Helper: Room Participant (Master Gate)
     function isRoomParticipant(roomId) {
       let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
@@ -87,8 +91,14 @@ service cloud.firestore {
           'uid', 'displayName', 'playerId', 'email', 'coins', 'gems', 'points', 'xp', 'level',
           'totalWins', 'totalMatches', 'storyStageCleared', 'bestSurvivalWave',
           'rankedMmr', 'rankedWins', 'rankedLosses', 'skillPoints',
-          'battlePassXp', 'battlePassPremium', 'unlockedFighters', 'unlockedStages',
-          'ownedCosmetics', 'claimedAchievements', 'createdAt', 'updatedAt'
+          'battlePassXp', 'battlePassPremium', 'highestCombo', 'throwsLanded',
+          'countersLanded', 'finishersLanded', 'collectiblesPickedUp',
+          'winStreak', 'bestStreak', 'rageBoostCharges', 'doubleRewardMatches',
+          'spinTickets', 'lastUpdated', 'unlockedFighters', 'unlockedStages',
+          'unlockedTournaments', 'stagesWon', 'ownedCosmetics', 'claimedAchievements',
+          'claimedEventTiers', 'claimedBpFree', 'claimedBpPaid',
+          'fighterUpgrades', 'fighterXp', 'fighterWins', 'fighterSkillNodes',
+          'equippedCosmetics', 'dailyReward', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.uid) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
@@ -109,10 +119,32 @@ service cloud.firestore {
         (!('skillPoints' in data) || (data.skillPoints is int && data.skillPoints >= 0 && data.skillPoints <= 5000)) &&
         (!('battlePassXp' in data) || (data.battlePassXp is int && data.battlePassXp >= 0 && data.battlePassXp <= 1000000)) &&
         (!('battlePassPremium' in data) || data.battlePassPremium is bool) &&
+        (!('highestCombo' in data) || (data.highestCombo is int && data.highestCombo >= 0 && data.highestCombo <= 9999)) &&
+        (!('throwsLanded' in data) || (data.throwsLanded is int && data.throwsLanded >= 0 && data.throwsLanded <= 100000)) &&
+        (!('countersLanded' in data) || (data.countersLanded is int && data.countersLanded >= 0 && data.countersLanded <= 100000)) &&
+        (!('finishersLanded' in data) || (data.finishersLanded is int && data.finishersLanded >= 0 && data.finishersLanded <= 100000)) &&
+        (!('collectiblesPickedUp' in data) || (data.collectiblesPickedUp is int && data.collectiblesPickedUp >= 0 && data.collectiblesPickedUp <= 100000)) &&
+        (!('winStreak' in data) || (data.winStreak is int && data.winStreak >= 0 && data.winStreak <= 10000)) &&
+        (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 10000)) &&
+        (!('rageBoostCharges' in data) || (data.rageBoostCharges is int && data.rageBoostCharges >= 0 && data.rageBoostCharges <= 999)) &&
+        (!('doubleRewardMatches' in data) || (data.doubleRewardMatches is int && data.doubleRewardMatches >= 0 && data.doubleRewardMatches <= 999)) &&
+        (!('spinTickets' in data) || (data.spinTickets is int && data.spinTickets >= 0 && data.spinTickets <= 999)) &&
+        (!('lastUpdated' in data) || (data.lastUpdated is int && data.lastUpdated >= 0 && data.lastUpdated <= 9999999999999)) &&
         (!('unlockedFighters' in data) || isStringList(data.unlockedFighters, 64)) &&
         (!('unlockedStages' in data) || isStringList(data.unlockedStages, 32)) &&
+        (!('unlockedTournaments' in data) || isStringList(data.unlockedTournaments, 16)) &&
+        (!('stagesWon' in data) || isStringList(data.stagesWon, 32)) &&
         (!('ownedCosmetics' in data) || isStringList(data.ownedCosmetics, 128)) &&
         (!('claimedAchievements' in data) || isStringList(data.claimedAchievements, 64)) &&
+        (!('claimedEventTiers' in data) || isStringList(data.claimedEventTiers, 16)) &&
+        (!('claimedBpFree' in data) || isIntList(data.claimedBpFree, 50)) &&
+        (!('claimedBpPaid' in data) || isIntList(data.claimedBpPaid, 50)) &&
+        (!('fighterUpgrades' in data) || (data.fighterUpgrades is map && data.fighterUpgrades.size() <= 64)) &&
+        (!('fighterXp' in data) || (data.fighterXp is map && data.fighterXp.size() <= 64)) &&
+        (!('fighterWins' in data) || (data.fighterWins is map && data.fighterWins.size() <= 64)) &&
+        (!('fighterSkillNodes' in data) || (data.fighterSkillNodes is map && data.fighterSkillNodes.size() <= 64)) &&
+        (!('equippedCosmetics' in data) || (data.equippedCosmetics is map && data.equippedCosmetics.size() <= 64)) &&
+        (!('dailyReward' in data) || (data.dailyReward is map && data.dailyReward.size() <= 4)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -304,8 +336,14 @@ service cloud.firestore {
           'displayName', 'playerId', 'email', 'coins', 'gems', 'points', 'xp', 'level',
           'totalWins', 'totalMatches', 'storyStageCleared', 'bestSurvivalWave',
           'rankedMmr', 'rankedWins', 'rankedLosses', 'skillPoints',
-          'battlePassXp', 'battlePassPremium', 'unlockedFighters', 'unlockedStages',
-          'ownedCosmetics', 'claimedAchievements', 'updatedAt'
+          'battlePassXp', 'battlePassPremium', 'highestCombo', 'throwsLanded',
+          'countersLanded', 'finishersLanded', 'collectiblesPickedUp',
+          'winStreak', 'bestStreak', 'rageBoostCharges', 'doubleRewardMatches',
+          'spinTickets', 'lastUpdated', 'unlockedFighters', 'unlockedStages',
+          'unlockedTournaments', 'stagesWon', 'ownedCosmetics', 'claimedAchievements',
+          'claimedEventTiers', 'claimedBpFree', 'claimedBpPaid',
+          'fighterUpgrades', 'fighterXp', 'fighterWins', 'fighterSkillNodes',
+          'equippedCosmetics', 'dailyReward', 'updatedAt'
         ]);
 
       allow delete: if isValidId(userId) && ((isSignedIn() && isOwner(userId)) || isAdmin());

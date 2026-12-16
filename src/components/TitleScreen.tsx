@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   Award,
   BookOpen,
   Briefcase,
+  Check,
   ChevronRight,
   Compass,
+  Copy,
   Crown,
   Download,
   Flame,
@@ -27,7 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PlayMode } from '../game/engine';
-import type { AuthUserInfo } from '../game/leaderboard';
+import { getCurrentAuthHost, type AuthUserInfo } from '../game/leaderboard';
 import {
   PlayerProgress,
   canClaimDailyReward,
@@ -44,6 +46,8 @@ interface TitleScreenProps {
   authBusy: boolean;
   authError: string;
   onGoogleSignIn: () => void;
+  onFacebookSignIn: () => void;
+  onGuestSignIn: () => void;
   onSignOut: () => void;
   onDismissAuthError: () => void;
   onSelectMode: (mode: PlayMode) => void;
@@ -89,6 +93,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   authBusy,
   authError,
   onGoogleSignIn,
+  onFacebookSignIn,
+  onGuestSignIn,
   onSignOut,
   onDismissAuthError,
   onSelectMode,
@@ -111,21 +117,33 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onInstallPwa,
   isNativeAndroid,
 }) => {
+  const [copiedHost, setCopiedHost] = useState(false);
   const rank = computeTournamentRank(progress.totalWins, progress.level);
   const nextXp = xpForNextLevel(progress.level);
   const xpPct = Math.min(100, Math.round((progress.xp / nextXp) * 100));
   const rewardNotifyCount =
     (canClaimDailyReward(progress) ? 1 : 0) + countReadyAchievements(progress);
   const freeSpinReady = canUseFreeSpin(progress);
+  const authHost = getCurrentAuthHost();
+  const isDomainOrPopupErr =
+    authError.includes('Authorized domains') ||
+    authError.includes('unauthorized') ||
+    authError.includes('popup');
+
+  const handleCopyHost = () => {
+    navigator.clipboard?.writeText(authHost).catch(() => {});
+    setCopiedHost(true);
+    window.setTimeout(() => setCopiedHost(false), 1800);
+  };
 
   return (
     <div
-      className={`absolute inset-0 z-10 h-full flex flex-col justify-between p-2.5 sm:p-6 md:p-8 overflow-hidden pointer-events-none bg-gradient-to-r from-[#06070c]/88 via-[#06070c]/42 to-transparent ${
+      className={`absolute inset-0 z-10 h-full flex flex-col justify-between p-2 sm:p-5 md:p-7 overflow-hidden pointer-events-none bg-gradient-to-r from-[#06070c]/88 via-[#06070c]/42 to-transparent ${
         isNativeAndroid ? 'pb-14 sm:pb-20' : ''
       }`}
     >
       {/* Top Header */}
-      <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3 shrink-0">
+      <div className="flex flex-wrap items-start justify-between gap-1.5 sm:gap-3 shrink-0">
         <div className="pointer-events-auto min-w-0 max-w-full">
           <svg
             viewBox="0 0 560 132"
@@ -219,8 +237,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             </button>
           )}
           {authUser ? (
-            <div className="min-h-[44px] flex items-center gap-1.5 pl-2.5 pr-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/50 text-xs text-emerald-200">
-              <span className="font-semibold truncate max-w-[130px] sm:max-w-[170px]">
+            <div className="min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 pl-2.5 pr-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/50 text-xs text-emerald-200">
+              <span className="font-semibold truncate max-w-[125px] sm:max-w-[170px]">
                 {authUser.providerLabel}: {authUser.displayName}
               </span>
               <button
@@ -229,21 +247,40 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 onClick={onSignOut}
                 aria-label="Sign out"
                 title="Sign Out"
-                className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded bg-white/10 hover:bg-white/20 text-stone-200 cursor-pointer"
+                className="min-h-[30px] min-w-[30px] flex items-center justify-center rounded bg-white/10 hover:bg-white/20 text-stone-200 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              disabled={!authReady || authBusy}
-              onClick={onGoogleSignIn}
-              className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-950 text-xs font-bold whitespace-nowrap shadow-md cursor-pointer"
-            >
-              <LogIn className="w-4 h-4 text-sky-600" />
-              <span>{authBusy ? 'Signing In...' : 'Google Sign-In'}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                disabled={!authReady || authBusy}
+                onClick={onGoogleSignIn}
+                className="min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-950 text-xs font-bold whitespace-nowrap shadow-md cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5 text-sky-600" />
+                <span>{authBusy ? 'Signing In...' : 'Google'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={!authReady || authBusy}
+                onClick={onFacebookSignIn}
+                className="min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 px-2.5 sm:px-3 rounded-md bg-[#1877F2] hover:brightness-110 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap shadow-md cursor-pointer"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Facebook</span>
+              </button>
+              <button
+                type="button"
+                disabled={!authReady || authBusy}
+                onClick={onGuestSignIn}
+                className="min-h-[40px] sm:min-h-[44px] flex items-center gap-1 px-2.5 rounded-md bg-[#141827]/95 border border-white/20 hover:border-amber-400/60 disabled:opacity-60 text-stone-100 text-xs font-semibold whitespace-nowrap cursor-pointer"
+              >
+                <span>Guest</span>
+              </button>
+            </div>
           )}
           <button
             type="button"
@@ -336,25 +373,47 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       </div>
 
       {authError && (
-        <div className="pointer-events-auto my-1 max-w-xl flex items-center justify-between gap-2 rounded-lg bg-rose-950/92 border border-rose-400/50 px-3 py-2 text-xs text-rose-100 shadow-lg">
-          <span>{authError}</span>
-          <button
-            type="button"
-            onClick={onDismissAuthError}
-            aria-label="Dismiss login message"
-            className="p-1 rounded hover:bg-white/10 text-rose-200 cursor-pointer shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+        <div className="pointer-events-auto my-1 max-w-2xl flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-950/94 border border-rose-400/50 px-3 py-2 text-xs text-rose-100 shadow-lg">
+          <span className="flex-1 min-w-[200px]">{authError}</span>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {isDomainOrPopupErr && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyHost}
+                  className="px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-white font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedHost ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedHost ? 'Copied Domain' : 'Copy Domain'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={onGuestSignIn}
+                  className="px-2 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px] cursor-pointer"
+                >
+                  Guest Cloud Save
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={onDismissAuthError}
+              aria-label="Dismiss login message"
+              className="p-1 rounded hover:bg-white/10 text-rose-200 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Bottom Mode Grid & CTAs */}
-      <div className="flex flex-col items-start gap-2 sm:gap-3 max-w-5xl w-full min-h-0 mt-2 sm:mt-4">
+      <div className="flex flex-col items-start gap-1.5 sm:gap-2.5 max-w-5xl w-full min-h-0 mt-1 sm:mt-3">
         <div
           role="tablist"
           aria-label="Game Mode"
-          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 sm:gap-2 w-full max-h-[34dvh] sm:max-h-none overflow-y-auto sm:overflow-visible scrollable-region"
+          className="pointer-events-auto grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1 sm:gap-2 w-full"
         >
           {MODE_OPTIONS.map((mode) => {
             const Icon = mode.icon;
@@ -366,7 +425,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onSelectMode(mode.id)}
-                className={`min-h-[48px] sm:min-h-[68px] flex flex-col items-start justify-center gap-0.5 p-2 sm:p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-[60px] flex flex-col items-start justify-center gap-0.5 px-2 py-1.5 sm:p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                   active
                     ? 'bg-gradient-to-br from-amber-500/24 to-red-600/24 border-amber-400 shadow-[0_0_20px_rgba(245,158,11,0.2)]'
                     : 'bg-[#0c0e16]/92 border-white/12 hover:border-white/30'
@@ -374,21 +433,21 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               >
                 <div className="flex items-center gap-1.5">
                   <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${active ? 'text-amber-400' : 'text-stone-400'}`} />
-                  <span className="font-display font-bold text-xs sm:text-sm text-white whitespace-nowrap">
+                  <span className="font-display font-bold text-[11px] sm:text-sm text-white whitespace-nowrap">
                     {mode.label}
                   </span>
                 </div>
-                <span className="text-[9px] sm:text-[10px] text-stone-400 leading-tight line-clamp-1">{mode.desc}</span>
+                <span className="hidden sm:block text-[10px] text-stone-400 leading-tight line-clamp-1">{mode.desc}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2.5">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2.5">
           <button
             type="button"
             onClick={playMode === 'story' ? onOpenStoryLadder : onEnterSelect}
-            className="group min-h-[48px] inline-flex items-center gap-2.5 px-6 py-3 rounded-md bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-display font-bold text-base tracking-wider uppercase shadow-[0_12px_32px_rgba(220,38,38,0.45)] hover:brightness-110 cursor-pointer"
+            className="group min-h-[42px] sm:min-h-[48px] inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-3 rounded-md bg-gradient-to-r from-red-600 via-red-500 to-amber-500 text-white font-display font-bold text-sm sm:text-base tracking-wider uppercase shadow-[0_12px_32px_rgba(220,38,38,0.45)] hover:brightness-110 cursor-pointer"
           >
             <span>
               {playMode === 'story'
@@ -399,13 +458,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                     ? 'Enter Ranked Arena'
                     : 'Select Fighter'}
             </span>
-            <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 group-hover:translate-x-0.5 transition-transform" />
           </button>
 
           <button
             type="button"
             onClick={onOpenStoryLadder}
-            className="min-h-[48px] inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#111524]/95 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] sm:min-h-[48px] inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-md bg-[#111524]/95 border border-amber-400/50 hover:border-amber-300 text-amber-200 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Crown className="w-4 h-4 text-amber-400" />
             <span>100-Stage Ladder</span>
@@ -414,7 +473,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onWatchRewardedAd}
-            className="min-h-[48px] inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#111524]/95 border border-emerald-400/45 hover:border-emerald-300 text-emerald-300 text-xs font-semibold whitespace-nowrap cursor-pointer"
+            className="min-h-[42px] sm:min-h-[48px] inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-md bg-[#111524]/95 border border-emerald-400/45 hover:border-emerald-300 text-emerald-300 text-xs font-semibold whitespace-nowrap cursor-pointer"
           >
             <Award className="w-4 h-4 text-emerald-400" />
             <span>+150G &amp; +2 Gems (Ad)</span>

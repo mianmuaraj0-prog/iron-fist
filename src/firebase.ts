@@ -12,6 +12,7 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
+auth.useDeviceLanguage();
 void setPersistence(auth, browserLocalPersistence).catch(() => {});
 
 export const googleProvider = new GoogleAuthProvider();
@@ -20,6 +21,9 @@ googleProvider.addScope('email');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const facebookProvider = new FacebookAuthProvider();
+facebookProvider.addScope('public_profile');
+facebookProvider.addScope('email');
+facebookProvider.setCustomParameters({ display: 'popup' });
 
 async function testConnection() {
   try {

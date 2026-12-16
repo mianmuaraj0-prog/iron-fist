@@ -1933,17 +1933,17 @@ export class FightingGameEngine {
       ai.aiDecisionTimer = (0.16 + Math.random() * 0.22) * reactionScale;
       const roll = Math.random();
 
-      if (pl.activeMove && absDx < 2.5 && roll < aggro * 0.85) {
-        ai.aiAction = roll < 0.22 ? 'sidestep' : 'guard';
-      } else if (absDx > 2.25) {
-        ai.aiAction = roll < 0.82 ? 'approach' : 'idle';
-      } else if (absDx < 1.1 && roll < 0.18) {
+      if (pl.activeMove && absDx < 2.5 && roll < aggro * 0.8) {
+        ai.aiAction = roll < 0.28 ? 'sidestep' : 'guard';
+      } else if (absDx > 2.15) {
+        ai.aiAction = roll < 0.9 ? 'approach' : 'idle';
+      } else if (absDx < 1.05 && roll < 0.16) {
         ai.aiAction = 'retreat';
       } else if (roll < aggro) {
         ai.aiAction = 'attack';
         ai.aiComboStep = 0;
       } else {
-        ai.aiAction = roll < 0.8 ? 'guard' : 'idle';
+        ai.aiAction = roll < 0.68 ? 'guard' : 'approach';
       }
     }
 
@@ -2470,7 +2470,7 @@ export class FightingGameEngine {
       this.spawnSparks(sparkX, sparkY, sparkZ, 0xf43f5e, 14);
       this.spawnShockwave(def.x, 0.18, def.z, 0xfbbf24, 4.8, true);
     }
-    if (move.soundWeight !== 'light' || isCounter || isFinisher) {
+    if (move.soundWeight !== 'light' || isCounter || isFinisher || att.comboCount >= 3) {
       this.spawnShockwave(
         sparkX,
         sparkY,

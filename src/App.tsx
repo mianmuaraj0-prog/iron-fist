@@ -53,7 +53,7 @@ const UpgradeDojoModal = lazy(() =>
 
 import { auth } from './firebase';
 import { adMobService } from './game/admob';
-import { CosmeticSlot } from './game/catalog';
+import { COSMETIC_ITEMS, CosmeticSlot } from './game/catalog';
 import type {
   BattleHudSnapshot,
   Difficulty,
@@ -71,7 +71,10 @@ import {
 } from './game/fighters';
 import {
   AuthUserInfo,
+  checkAuthRedirectResult,
   loadCloudSave,
+  signInAsGuest,
+  signInWithFacebook,
   signInWithGoogle,
   signOutAccount,
   subscribeAuthState,
@@ -207,6 +210,18 @@ function buildTournamentLadder(playerId: string, tournamentId: string): Tourname
   }));
 }
 
+function buildStoryBossModifiers(stageDef: StoryStageDef) {
+  const ratio = stageDef.stageNumber / 100;
+  return {
+    maxHpBonus: Math.round(((stageDef.hpMultiplier - 1) * 240) / 2),
+    damageMult: stageDef.damageScale,
+    speedMult: 1 + ratio * 0.14,
+    defenseMult: Math.max(0.82, 1 - ratio * 0.18),
+    specialMult: 1 + ratio * 0.2,
+    powerRating: Math.round(1050 + stageDef.stageNumber * 18),
+  };
+}
+
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<FightingGameEngine | null>(null);
@@ -273,6 +288,8 @@ export default function App() {
   const [comboBonusCoinsThisMatch, setComboBonusCoinsThisMatch] = useState(0);
   const [stageCoinsThisMatch, setStageCoinsThisMatch] = useState(0);
   const [stageGemsThisMatch, setStageGemsThisMatch] = useState(0);
+  const [unlockedStoryFighterName, setUnlockedStoryFighterName] = useState('');
+  const [unlockedStoryCosmeticName, setUnlockedStoryCosmeticName] = useState('');
   const [doubleRewardClaimed, setDoubleRewardClaimed] = useState(false);
   const [webAdState, setWebAdState] = useState<{
     rewardLabel: string;
@@ -293,6 +310,7 @@ export default function App() {
   );
 
   useEffect(() => {
+    void checkAuthRedirectResult();
     return subscribeAuthState((u) => {
       setAuthUser(u);
       setAuthReady(true);
@@ -352,6 +370,34 @@ export default function App() {
       await signInWithGoogle();
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleFacebookSignIn = useCallback(async () => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signInWithFacebook();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Facebook Sign-In failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleGuestSignIn = useCallback(async () => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signInAsGuest();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Guest login failed.');
     } finally {
       setAuthBusy(false);
     }
@@ -504,6 +550,17 @@ export default function App() {
       setComboBonusCoinsThisMatch(outcome.comboBonusCoins);
       setStageCoinsThisMatch(outcome.stageCoins);
       setStageGemsThisMatch(outcome.stageGems);
+      setUnlockedStoryFighterName(
+        outcome.unlockedFighterId
+          ? FIGHTERS.find((f) => f.id === outcome.unlockedFighterId)?.name || outcome.unlockedFighterId
+          : '',
+      );
+      setUnlockedStoryCosmeticName(
+        outcome.unlockedCosmeticId
+          ? COSMETIC_ITEMS.find((c) => c.id === outcome.unlockedCosmeticId)?.name ||
+              outcome.unlockedCosmeticId
+          : '',
+      );
 
       if (isOnlineMatch && activeRoom && roomRole === 'host') {
         const winUid = won ? activeRoom.hostUid : activeRoom.guestUid;
@@ -668,6 +725,7 @@ export default function App() {
       };
       persistSaveData(next);
       setSaveData(next);
+      syncCloudIfSignedIn(next.progress, p1Id);
     }
   };
 
@@ -691,6 +749,7 @@ export default function App() {
       };
       persistSaveData(next);
       setSaveData(next);
+      syncCloudIfSignedIn(next.progress, p1Id);
     }
   };
 
@@ -808,6 +867,8 @@ export default function App() {
     setComboBonusCoinsThisMatch(0);
     setStageCoinsThisMatch(0);
     setStageGemsThisMatch(0);
+    setUnlockedStoryFighterName('');
+    setUnlockedStoryCosmeticName('');
     setDoubleRewardClaimed(false);
     setScreen('playing');
     setShowMoves(false);
@@ -843,7 +904,7 @@ export default function App() {
         getEquippedCosmetics(p, p1Id),
         {},
         p1Mods,
-        undefined,
+        buildStoryBossModifiers(stageDef),
         {
           overrideTimerSeconds: stageDef.timerSeconds,
           aiAggressionScale: stageDef.aiAggression,
@@ -935,7 +996,7 @@ export default function App() {
       getEquippedCosmetics(p, p1Id),
       {},
       computeFighterCombatStats(p, p1Id, false),
-      undefined,
+      buildStoryBossModifiers(stageDef),
       {
         overrideTimerSeconds: stageDef.timerSeconds,
         aiAggressionScale: stageDef.aiAggression,
@@ -1252,6 +1313,7 @@ export default function App() {
       getEquippedCosmetics(next.progress, p2Id),
       computeFighterCombatStats(next.progress, p1Id, playMode === 'ranked'),
     );
+    syncCloudIfSignedIn(next.progress, p1Id);
   };
 
   const handleClaimDaily = () => {
@@ -1328,6 +1390,7 @@ export default function App() {
     };
     persistSaveData(next);
     setSaveData(next);
+    syncCloudIfSignedIn(next.progress, p1Id);
   };
 
   const handleApplyCloudMerge = (cloud: Partial<PlayerProgress>) => {
@@ -1375,6 +1438,8 @@ export default function App() {
           authBusy={authBusy}
           authError={authError}
           onGoogleSignIn={() => void handleGoogleSignIn()}
+          onFacebookSignIn={() => void handleFacebookSignIn()}
+          onGuestSignIn={() => void handleGuestSignIn()}
           onSignOut={() => void handleSignOut()}
           onDismissAuthError={() => setAuthError('')}
           onSelectMode={(m) => {
@@ -1513,6 +1578,8 @@ export default function App() {
             comboBonusCoinsThisMatch={comboBonusCoinsThisMatch}
             stageCoinsThisMatch={stageCoinsThisMatch}
             stageGemsThisMatch={stageGemsThisMatch}
+            unlockedStoryFighterName={unlockedStoryFighterName}
+            unlockedStoryCosmeticName={unlockedStoryCosmeticName}
             tournamentStep={tournamentStep}
             tournamentTotalSteps={tournamentTotalSteps}
             storyStageNumber={storyStageNumber}
@@ -1616,6 +1683,7 @@ export default function App() {
             progress={saveData.progress}
             favoriteFighterId={p1Id}
             authUser={authUser}
+            onApplyCloudMerge={handleApplyCloudMerge}
             onUpdatePlayerHandle={handleUpdatePlayerHandle}
             onClose={() => setShowLeaderboard(false)}
           />

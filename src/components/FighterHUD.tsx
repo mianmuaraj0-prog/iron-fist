@@ -45,6 +45,8 @@ interface FighterHUDProps {
   comboBonusCoinsThisMatch: number;
   stageCoinsThisMatch: number;
   stageGemsThisMatch: number;
+  unlockedStoryFighterName?: string;
+  unlockedStoryCosmeticName?: string;
   tournamentStep: number;
   tournamentTotalSteps: number;
   storyStageNumber: number | null;
@@ -129,6 +131,8 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
   comboBonusCoinsThisMatch,
   stageCoinsThisMatch,
   stageGemsThisMatch,
+  unlockedStoryFighterName,
+  unlockedStoryCosmeticName,
   tournamentStep,
   tournamentTotalSteps,
   storyStageNumber,
@@ -620,6 +624,21 @@ export const FighterHUD: React.FC<FighterHUDProps> = ({
               <Sparkles className="w-4 h-4 text-amber-400" />
               <span>
                 LEVEL UP! (+{levelsGainedThisMatch} LV · +{levelUpGoldThisMatch} Gold · +{levelsGainedThisMatch} Skill Point)
+              </span>
+            </div>
+          )}
+
+          {(unlockedStoryFighterName || unlockedStoryCosmeticName) && (
+            <div className="mb-3 py-2 px-3 rounded-lg bg-gradient-to-r from-sky-500/20 to-amber-500/20 border border-sky-400/60 text-center text-xs font-display font-bold text-sky-100 flex flex-wrap items-center justify-center gap-2">
+              <Sparkles className="w-4 h-4 text-sky-300 shrink-0" />
+              <span>
+                STORY UNLOCK:{' '}
+                {[
+                  unlockedStoryFighterName ? `Fighter ${unlockedStoryFighterName}` : '',
+                  unlockedStoryCosmeticName ? `Gear ${unlockedStoryCosmeticName}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </span>
             </div>
           )}

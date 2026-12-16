@@ -1217,9 +1217,28 @@ export function mergeCloudSave(
   const mergedStages = Array.from(
     new Set([...lp.unlockedStages, ...(Array.isArray(rp.unlockedStages) ? rp.unlockedStages : [])]),
   ) as StageId[];
+  const mergedTournaments = Array.from(
+    new Set([...lp.unlockedTournaments, ...(Array.isArray(rp.unlockedTournaments) ? rp.unlockedTournaments : [])]),
+  );
+  const mergedStagesWon = Array.from(
+    new Set([...lp.stagesWon, ...(Array.isArray(rp.stagesWon) ? rp.stagesWon : [])]),
+  ) as StageId[];
   const mergedCosmetics = Array.from(
     new Set([...lp.unlockedCosmetics, ...(Array.isArray(rp.unlockedCosmetics) ? rp.unlockedCosmetics : [])]),
   );
+  const mergedAchievements = Array.from(
+    new Set([...lp.claimedAchievements, ...(Array.isArray(rp.claimedAchievements) ? rp.claimedAchievements : [])]),
+  );
+  const mergedEventTiers = Array.from(
+    new Set([...lp.claimedEventTiers, ...(Array.isArray(rp.claimedEventTiers) ? rp.claimedEventTiers : [])]),
+  );
+  const mergedBpFree = Array.from(
+    new Set([...lp.claimedBpFree, ...(Array.isArray(rp.claimedBpFree) ? rp.claimedBpFree : [])]),
+  );
+  const mergedBpPaid = Array.from(
+    new Set([...lp.claimedBpPaid, ...(Array.isArray(rp.claimedBpPaid) ? rp.claimedBpPaid : [])]),
+  );
+
   const mergedNodes: Record<string, string[]> = { ...lp.fighterSkillNodes };
   if (rp.fighterSkillNodes) {
     for (const [k, v] of Object.entries(rp.fighterSkillNodes)) {
@@ -1227,26 +1246,111 @@ export function mergeCloudSave(
     }
   }
 
+  const mergedUpgrades: Record<string, FighterUpgradeLevels> = { ...lp.fighterUpgrades };
+  if (rp.fighterUpgrades) {
+    for (const [fid, ru] of Object.entries(rp.fighterUpgrades)) {
+      const lu = mergedUpgrades[fid] || DEFAULT_UPGRADES;
+      mergedUpgrades[fid] = {
+        strength: Math.max(lu.strength, ru?.strength || 1),
+        speed: Math.max(lu.speed, ru?.speed || 1),
+        defense: Math.max(lu.defense, ru?.defense || 1),
+        stamina: Math.max(lu.stamina, ru?.stamina || 1),
+        special: Math.max(lu.special, ru?.special || 1),
+      };
+    }
+  }
+
+  const mergedFighterXp: Record<string, number> = { ...lp.fighterXp };
+  if (rp.fighterXp) {
+    for (const [fid, val] of Object.entries(rp.fighterXp)) {
+      if (typeof val === 'number') {
+        mergedFighterXp[fid] = Math.max(mergedFighterXp[fid] || 0, val);
+      }
+    }
+  }
+
+  const mergedFighterWins: Record<string, number> = { ...lp.fighterWins };
+  if (rp.fighterWins) {
+    for (const [fid, val] of Object.entries(rp.fighterWins)) {
+      if (typeof val === 'number') {
+        mergedFighterWins[fid] = Math.max(mergedFighterWins[fid] || 0, val);
+      }
+    }
+  }
+
+  const mergedEquipped: Record<string, EquippedCosmetics> = { ...lp.equippedCosmetics };
+  if (rp.equippedCosmetics) {
+    for (const [fid, rec] of Object.entries(rp.equippedCosmetics)) {
+      mergedEquipped[fid] = pickNewer
+        ? { ...(mergedEquipped[fid] || {}), ...rec }
+        : { ...rec, ...(mergedEquipped[fid] || {}) };
+    }
+  }
+
+  const mergedDailyReward =
+    pickNewer && rp.dailyReward
+      ? {
+          streakDay: Math.max(lp.dailyReward.streakDay, rp.dailyReward.streakDay || 0),
+          lastClaimDate: rp.dailyReward.lastClaimDate || lp.dailyReward.lastClaimDate,
+        }
+      : {
+          streakDay: Math.max(lp.dailyReward.streakDay, rp.dailyReward?.streakDay || 0),
+          lastClaimDate: lp.dailyReward.lastClaimDate || rp.dailyReward?.lastClaimDate || '',
+        };
+
+  const mergedPlayerHandle =
+    lp.playerHandle && lp.playerHandle !== 'Contender'
+      ? pickNewer && rp.playerHandle && rp.playerHandle !== 'Contender'
+        ? rp.playerHandle
+        : lp.playerHandle
+      : rp.playerHandle || lp.playerHandle;
+
   const next: SaveData = {
     version: 4,
     settings: pickNewer && remoteRaw.settings ? { ...localSave.settings, ...remoteRaw.settings } : localSave.settings,
     progress: {
       ...(pickNewer ? { ...lp, ...rp } : { ...rp, ...lp }),
       playerId: lp.playerId || rp.playerId || generatePlayerId(),
+      playerHandle: mergedPlayerHandle || 'Contender',
       coins: Math.max(lp.coins, rp.coins || 0),
       gems: Math.max(lp.gems, rp.gems || 0),
       points: Math.max(lp.points, rp.points || 0),
       level: Math.max(lp.level, rp.level || 1),
       totalWins: Math.max(lp.totalWins, rp.totalWins || 0),
+      matchesPlayed: Math.max(lp.matchesPlayed, rp.matchesPlayed || 0),
       storyStageCleared: Math.max(lp.storyStageCleared, rp.storyStageCleared || 0),
       bestSurvivalWave: Math.max(lp.bestSurvivalWave, rp.bestSurvivalWave || 0),
       rankedMmr: pickNewer && typeof rp.rankedMmr === 'number' ? rp.rankedMmr : lp.rankedMmr,
+      rankedWins: Math.max(lp.rankedWins, rp.rankedWins || 0),
+      rankedLosses: Math.max(lp.rankedLosses, rp.rankedLosses || 0),
+      skillPoints: Math.max(lp.skillPoints, rp.skillPoints || 0),
       battlePassXp: Math.max(lp.battlePassXp, rp.battlePassXp || 0),
       battlePassPremium: lp.battlePassPremium || Boolean(rp.battlePassPremium),
+      highestCombo: Math.max(lp.highestCombo, rp.highestCombo || 0),
+      throwsLanded: Math.max(lp.throwsLanded, rp.throwsLanded || 0),
+      countersLanded: Math.max(lp.countersLanded, rp.countersLanded || 0),
+      finishersLanded: Math.max(lp.finishersLanded, rp.finishersLanded || 0),
+      collectiblesPickedUp: Math.max(lp.collectiblesPickedUp, rp.collectiblesPickedUp || 0),
+      winStreak: pickNewer && typeof rp.winStreak === 'number' ? rp.winStreak : lp.winStreak,
+      bestStreak: Math.max(lp.bestStreak, rp.bestStreak || 0),
+      rageBoostCharges: Math.max(lp.rageBoostCharges, rp.rageBoostCharges || 0),
+      doubleRewardMatches: Math.max(lp.doubleRewardMatches, rp.doubleRewardMatches || 0),
+      spinTickets: Math.max(lp.spinTickets, rp.spinTickets || 0),
       unlockedFighters: mergedFighters,
       unlockedStages: mergedStages,
+      unlockedTournaments: mergedTournaments,
+      stagesWon: mergedStagesWon,
       unlockedCosmetics: mergedCosmetics,
+      claimedAchievements: mergedAchievements,
+      claimedEventTiers: mergedEventTiers,
+      claimedBpFree: mergedBpFree,
+      claimedBpPaid: mergedBpPaid,
+      fighterUpgrades: mergedUpgrades,
+      fighterXp: mergedFighterXp,
+      fighterWins: mergedFighterWins,
       fighterSkillNodes: mergedNodes,
+      equippedCosmetics: mergedEquipped,
+      dailyReward: mergedDailyReward,
       lastUpdated: Math.max(lp.lastUpdated, rp.lastUpdated || 0),
     },
   };
