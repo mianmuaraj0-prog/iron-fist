@@ -77,11 +77,59 @@ export function subscribeAuthState(cb: (user: AuthUserInfo | null) => void): () 
   return onAuthStateChanged(auth, (u) => cb(mapUser(u)));
 }
 
+function mapAuthError(err: unknown, providerName: 'Google' | 'Facebook' | 'Guest'): Error {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+    return new Error(
+      `${providerName} sign-in popup was blocked by your browser. Allow popups for this site and try again.`,
+    );
+  }
+  if (
+    code === 'auth/popup-closed-by-user' ||
+    code === 'auth/cancelled-popup-request' ||
+    msg.includes('popup-closed-by-user') ||
+    msg.includes('cancelled-popup-request')
+  ) {
+    return new Error(`${providerName} sign-in was cancelled before completion.`);
+  }
+  if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return new Error(
+      `Domain "${host}" is not yet authorized in Firebase Console -> Authentication -> Settings -> Authorized domains.`,
+    );
+  }
+  if (
+    code === 'auth/operation-not-allowed' ||
+    code === 'auth/configuration-not-found' ||
+    code === 'auth/admin-restricted-operation' ||
+    msg.includes('operation-not-allowed') ||
+    msg.includes('configuration-not-found')
+  ) {
+    return new Error(
+      `Enable ${providerName} sign-in in Firebase Console -> Authentication -> Sign-in method.`,
+    );
+  }
+  if (code === 'auth/network-request-failed' || msg.includes('network-request-failed')) {
+    return new Error('Network error during sign-in. Check your internet connection and retry.');
+  }
+  if (err instanceof Error) return err;
+  return new Error(`${providerName} sign-in failed.`);
+}
+
 export async function signInWithGoogle(): Promise<AuthUserInfo> {
-  const cred = await signInWithPopup(auth, googleProvider);
-  const info = mapUser(cred.user);
-  if (!info) throw new Error('Google sign-in did not return an authenticated user.');
-  return info;
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    const info = mapUser(cred.user);
+    if (!info) throw new Error('Google sign-in did not return an authenticated user.');
+    return info;
+  } catch (err) {
+    throw mapAuthError(err, 'Google');
+  }
 }
 
 export async function signInWithFacebook(): Promise<AuthUserInfo> {
@@ -91,13 +139,7 @@ export async function signInWithFacebook(): Promise<AuthUserInfo> {
     if (!info) throw new Error('Facebook sign-in did not return an authenticated user.');
     return info;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('operation-not-allowed') || msg.includes('configuration-not-found')) {
-      throw new Error(
-        'Enable Facebook provider in Firebase Console -> Authentication -> Sign-in method first.',
-      );
-    }
-    throw err;
+    throw mapAuthError(err, 'Facebook');
   }
 }
 
@@ -108,13 +150,7 @@ export async function signInAsGuest(): Promise<AuthUserInfo> {
     if (!info) throw new Error('Guest sign-in did not return an authenticated user.');
     return info;
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('operation-not-allowed') || msg.includes('admin-restricted-operation')) {
-      throw new Error(
-        'Enable Anonymous sign-in in Firebase Console -> Authentication -> Sign-in method first.',
-      );
-    }
-    throw err;
+    throw mapAuthError(err, 'Guest');
   }
 }
 

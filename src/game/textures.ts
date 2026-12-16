@@ -141,23 +141,23 @@ export function createFighterTextures(
   eyeColorHex: string,
   maxAnisotropy: number,
   hairOverrideHex?: string,
+  isFemale = false,
 ): FighterTextureSet {
   const cappedAniso = Math.min(maxAnisotropy, 4);
   const shared = getSharedBodyMaps(cappedAniso);
   const baseCol = new THREE.Color(skinHex);
   const shadowCol = baseCol.clone().multiplyScalar(0.72).lerp(new THREE.Color('#3b1812'), 0.14);
   const deepShadeCol = baseCol.clone().multiplyScalar(0.56).lerp(new THREE.Color('#2a100c'), 0.18);
-  const warmFlushCol = baseCol.clone().lerp(new THREE.Color('#c85442'), 0.22);
-  const highlightCol = baseCol.clone().lerp(new THREE.Color('#fff2e6'), 0.16);
+  const warmFlushCol = baseCol.clone().lerp(new THREE.Color('#c85442'), isFemale ? 0.28 : 0.22);
+  const highlightCol = baseCol.clone().lerp(new THREE.Color('#fff2e6'), isFemale ? 0.2 : 0.16);
   const hairHex = hairOverrideHex || (style === 'taekwondo' ? '#5c2610' : '#17161a');
   const hairCol = new THREE.Color(hairHex);
 
-  // 1. Realistic Human Dermal Body Map (256x256 scaled from 512x512)
+  // 1. Realistic Human Dermal Body Map (crisp 512x512)
   const skinCanvas = document.createElement('canvas');
-  skinCanvas.width = 256;
-  skinCanvas.height = 256;
+  skinCanvas.width = 512;
+  skinCanvas.height = 512;
   const sCtx = skinCanvas.getContext('2d')!;
-  sCtx.scale(0.5, 0.5);
   sCtx.fillStyle = skinHex;
   sCtx.fillRect(0, 0, 512, 512);
 
@@ -221,13 +221,12 @@ export function createFighterTextures(
 
   const { skinNormalMap, skinRoughnessMap, hairNormalMap, fabricNormalMap } = shared;
 
-  // 4. Photoreal Human Head / Face Texture (512x256 mapped seamlessly to sculpted Sphere UVs)
+  // 4. Photoreal Human Head / Face Texture (crisp full 1024x512 mapped seamlessly to sculpted Sphere UVs)
   // Front face center: u = 0.5 (cx = 512), v = 0.5 (cy = 256)
   const faceCanvas = document.createElement('canvas');
-  faceCanvas.width = 512;
-  faceCanvas.height = 256;
+  faceCanvas.width = 1024;
+  faceCanvas.height = 512;
   const fCtx = faceCanvas.getContext('2d')!;
-  fCtx.scale(0.5, 0.5);
   fCtx.fillStyle = skinHex;
   fCtx.fillRect(0, 0, 1024, 512);
 
@@ -286,17 +285,17 @@ export function createFighterTextures(
     fCtx.fill();
 
     // Upper eyelid crease & subtle eyelash dark line
-    fCtx.strokeStyle = rgba(deepShadeCol, 0.65);
-    fCtx.lineWidth = 2.6;
+    fCtx.strokeStyle = rgba(deepShadeCol, isFemale ? 0.85 : 0.65);
+    fCtx.lineWidth = isFemale ? 3.2 : 2.6;
     fCtx.lineCap = 'round';
     fCtx.beginPath();
-    fCtx.moveTo(ex - 20, ey - 5);
-    fCtx.quadraticCurveTo(ex, ey - 13, ex + 20, ey - 4);
+    fCtx.moveTo(ex - 21, ey - 5);
+    fCtx.quadraticCurveTo(ex, ey - 14, ex + 21, ey - 4);
     fCtx.stroke();
 
     // Fine lower lid crease / tear trough
-    fCtx.strokeStyle = rgba(shadowCol, 0.32);
-    fCtx.lineWidth = 1.6;
+    fCtx.strokeStyle = rgba(shadowCol, isFemale ? 0.24 : 0.34);
+    fCtx.lineWidth = 1.5;
     fCtx.beginPath();
     fCtx.moveTo(ex - 16, ey + 9);
     fCtx.quadraticCurveTo(ex, ey + 13, ex + 16, ey + 9);
@@ -304,16 +303,16 @@ export function createFighterTextures(
 
     // Feathered realistic multi-hair eyebrow (no thick vector stroke!)
     const isLeft = ox < 0;
-    const browColor = rgba(hairCol.clone().multiplyScalar(0.85), 0.78);
+    const browColor = rgba(hairCol.clone().multiplyScalar(0.85), isFemale ? 0.72 : 0.82);
     fCtx.strokeStyle = browColor;
-    fCtx.lineWidth = 1.25;
-    const hairCount = style === 'kunoichi' ? 32 : 44;
+    fCtx.lineWidth = isFemale ? 1.05 : 1.3;
+    const hairCount = isFemale ? 34 : style === 'kunoichi' ? 32 : 46;
     for (let h = 0; h < hairCount; h++) {
       const t = h / (hairCount - 1);
       const bx = isLeft ? ex + 20 - t * 44 : ex - 20 + t * 44;
-      const arch = Math.sin(t * Math.PI) * 5.2;
-      const by = ey - 17 - arch + (hash2D(h, ox) - 0.5) * 2.2;
-      const dx = (isLeft ? -1 : 1) * (4.2 + hash2D(h, 2.4) * 2.5);
+      const arch = Math.sin(t * Math.PI) * (isFemale ? 7.0 : 5.2);
+      const by = ey - (isFemale ? 18 : 17) - arch + (hash2D(h, ox) - 0.5) * (isFemale ? 1.5 : 2.2);
+      const dx = (isLeft ? -1 : 1) * (4.0 + hash2D(h, 2.4) * 2.4);
       const dy = -2.8 + t * 2.1;
       fCtx.beginPath();
       fCtx.moveTo(bx, by);
@@ -401,16 +400,17 @@ export function createFighterTextures(
   fCtx.arc(cx, cy + 68, 18, 0, Math.PI * 2);
   fCtx.fill();
 
-  // Natural facial stubble / athletic beard contour for rugged styles (organic stipple, not a grey blob)
+  // Natural facial stubble / athletic beard contour for rugged male styles only
   if (
-    style === 'karate' ||
-    style === 'capoeira' ||
-    style === 'muaythai' ||
-    style === 'cricketStriker' ||
-    style === 'paceBowler' ||
-    style === 'tangoPlaymaker' ||
-    style === 'pharaohStriker' ||
-    style === 'dambeBrawler'
+    !isFemale &&
+    (style === 'karate' ||
+      style === 'capoeira' ||
+      style === 'muaythai' ||
+      style === 'cricketStriker' ||
+      style === 'paceBowler' ||
+      style === 'tangoPlaymaker' ||
+      style === 'pharaohStriker' ||
+      style === 'dambeBrawler')
   ) {
     const heavyBeard = style === 'cricketStriker' || style === 'pharaohStriker';
     const beardCount = heavyBeard ? 1500 : 850;
@@ -464,11 +464,12 @@ export function createFighterTextures(
   faceMap.colorSpace = THREE.SRGBColorSpace;
   faceMap.anisotropy = cappedAniso;
 
-  // 5. Realistic 3D Eye Sphere Map (128x128: natural sclera vignette, fibrous iris, limbal ring, dark pupil)
+  // 5. Realistic 3D Eye Sphere Map (256x256: natural sclera vignette, fibrous iris, limbal ring, dark pupil + catchlight)
   const eyeCanvas = document.createElement('canvas');
-  eyeCanvas.width = 128;
-  eyeCanvas.height = 128;
+  eyeCanvas.width = 256;
+  eyeCanvas.height = 256;
   const eCtx = eyeCanvas.getContext('2d')!;
+  eCtx.scale(2, 2);
   eCtx.fillStyle = '#efeae4'; // natural warm off-white human sclera
   eCtx.fillRect(0, 0, 128, 128);
 
@@ -495,13 +496,13 @@ export function createFighterTextures(
   eCtx.fill();
 
   // Radial iris striations
-  eCtx.strokeStyle = rgba(irisLight, 0.36);
+  eCtx.strokeStyle = rgba(irisLight, 0.4);
   eCtx.lineWidth = 1;
-  for (let a = 0; a < 28; a++) {
-    const theta = (a / 28) * Math.PI * 2;
+  for (let a = 0; a < 36; a++) {
+    const theta = (a / 36) * Math.PI * 2;
     eCtx.beginPath();
     eCtx.moveTo(64 + Math.cos(theta) * 9, 64 + Math.sin(theta) * 9);
-    eCtx.lineTo(64 + Math.cos(theta) * 22, 64 + Math.sin(theta) * 22);
+    eCtx.lineTo(64 + Math.cos(theta) * 23, 64 + Math.sin(theta) * 23);
     eCtx.stroke();
   }
 
@@ -509,6 +510,16 @@ export function createFighterTextures(
   eCtx.fillStyle = '#070709';
   eCtx.beginPath();
   eCtx.arc(64, 64, 10.5, 0, Math.PI * 2);
+  eCtx.fill();
+
+  // Lifelike corneal specular catchlight
+  eCtx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  eCtx.beginPath();
+  eCtx.arc(57, 57, 3.3, 0, Math.PI * 2);
+  eCtx.fill();
+  eCtx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+  eCtx.beginPath();
+  eCtx.arc(70, 69, 1.6, 0, Math.PI * 2);
   eCtx.fill();
 
   const eyeMap = new THREE.CanvasTexture(eyeCanvas);

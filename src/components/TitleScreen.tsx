@@ -11,6 +11,8 @@ import {
   Flame,
   Gift,
   Globe,
+  LogIn,
+  LogOut,
   RotateCw,
   Settings,
   Shield,
@@ -22,6 +24,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type { PlayMode } from '../game/engine';
 import type { AuthUserInfo } from '../game/leaderboard';
@@ -37,6 +40,12 @@ import {
 interface TitleScreenProps {
   playMode: PlayMode;
   authUser: AuthUserInfo | null;
+  authReady: boolean;
+  authBusy: boolean;
+  authError: string;
+  onGoogleSignIn: () => void;
+  onSignOut: () => void;
+  onDismissAuthError: () => void;
   onSelectMode: (mode: PlayMode) => void;
   onEnterSelect: () => void;
   onOpenStoryLadder: () => void;
@@ -76,6 +85,12 @@ const MODE_OPTIONS: Array<{
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   playMode,
   authUser,
+  authReady,
+  authBusy,
+  authError,
+  onGoogleSignIn,
+  onSignOut,
+  onDismissAuthError,
   onSelectMode,
   onEnterSelect,
   onOpenStoryLadder,
@@ -203,6 +218,33 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <span>Install</span>
             </button>
           )}
+          {authUser ? (
+            <div className="min-h-[44px] flex items-center gap-1.5 pl-2.5 pr-1.5 rounded-md bg-emerald-500/15 border border-emerald-400/50 text-xs text-emerald-200">
+              <span className="font-semibold truncate max-w-[130px] sm:max-w-[170px]">
+                {authUser.providerLabel}: {authUser.displayName}
+              </span>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={onSignOut}
+                aria-label="Sign out"
+                title="Sign Out"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded bg-white/10 hover:bg-white/20 text-stone-200 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={!authReady || authBusy}
+              onClick={onGoogleSignIn}
+              className="min-h-[44px] flex items-center gap-1.5 px-3 rounded-md bg-white hover:bg-stone-100 disabled:opacity-60 text-stone-950 text-xs font-bold whitespace-nowrap shadow-md cursor-pointer"
+            >
+              <LogIn className="w-4 h-4 text-sky-600" />
+              <span>{authBusy ? 'Signing In...' : 'Google Sign-In'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenSocialHub}
@@ -292,6 +334,20 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </button>
         </div>
       </div>
+
+      {authError && (
+        <div className="pointer-events-auto my-1 max-w-xl flex items-center justify-between gap-2 rounded-lg bg-rose-950/92 border border-rose-400/50 px-3 py-2 text-xs text-rose-100 shadow-lg">
+          <span>{authError}</span>
+          <button
+            type="button"
+            onClick={onDismissAuthError}
+            aria-label="Dismiss login message"
+            className="p-1 rounded hover:bg-white/10 text-rose-200 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Bottom Mode Grid & CTAs */}
       <div className="flex flex-col items-start gap-2 sm:gap-3 max-w-5xl w-full min-h-0 mt-2 sm:mt-4">

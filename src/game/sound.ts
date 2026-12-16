@@ -591,18 +591,31 @@ class ArcadeSoundEngine {
       zing.stop(now + 0.26);
     }
 
-    // Crisp transient snap for tactile martial arts impact
+    // Deep martial arts body thump layered beneath the primary impact
+    const bodyThump = ctx.createOscillator();
+    const bodyGain = ctx.createGain();
+    bodyThump.type = 'sine';
+    bodyThump.frequency.setValueAtTime(weight === 'light' ? 98 : 88, now);
+    bodyThump.frequency.exponentialRampToValueAtTime(32, now + (weight === 'light' ? 0.09 : 0.16));
+    bodyGain.gain.setValueAtTime(weight === 'light' ? 0.22 : 0.36, now);
+    bodyGain.gain.exponentialRampToValueAtTime(0.001, now + (weight === 'light' ? 0.1 : 0.17));
+    bodyThump.connect(bodyGain);
+    bodyGain.connect(this.sfxGain);
+    bodyThump.start(now);
+    bodyThump.stop(now + 0.19);
+
+    // Crisp transient snap for tactile leather/glove impact
     const snap = ctx.createOscillator();
     const snapGain = ctx.createGain();
     snap.type = 'triangle';
-    snap.frequency.setValueAtTime(weight === 'light' ? 920 : 1240, now);
-    snap.frequency.exponentialRampToValueAtTime(220, now + 0.032);
-    snapGain.gain.setValueAtTime(weight === 'light' ? 0.12 : 0.18, now);
-    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+    snap.frequency.setValueAtTime(weight === 'light' ? 980 : 1380, now);
+    snap.frequency.exponentialRampToValueAtTime(210, now + 0.034);
+    snapGain.gain.setValueAtTime(weight === 'light' ? 0.14 : 0.22, now);
+    snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.038);
     snap.connect(snapGain);
     snapGain.connect(this.sfxGain);
     snap.start(now);
-    snap.stop(now + 0.04);
+    snap.stop(now + 0.042);
   }
 
   public playThrowSlam() {
@@ -762,28 +775,55 @@ class ArcadeSoundEngine {
     const sub = ctx.createOscillator();
     const sGain = ctx.createGain();
     sub.type = 'sawtooth';
-    sub.frequency.setValueAtTime(240, now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 0.55);
-    sGain.gain.setValueAtTime(0.5, now);
-    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    sub.frequency.setValueAtTime(220, now);
+    sub.frequency.exponentialRampToValueAtTime(26, now + 0.58);
+    sGain.gain.setValueAtTime(0.48, now);
+    sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
     sub.connect(sGain);
     sGain.connect(this.sfxGain);
     sub.start(now);
-    sub.stop(now + 0.6);
+    sub.stop(now + 0.62);
+
+    const chestBoom = ctx.createOscillator();
+    const chestGain = ctx.createGain();
+    chestBoom.type = 'sine';
+    chestBoom.frequency.setValueAtTime(115, now);
+    chestBoom.frequency.exponentialRampToValueAtTime(24, now + 0.44);
+    chestGain.gain.setValueAtTime(0.55, now);
+    chestGain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+    chestBoom.connect(chestGain);
+    chestGain.connect(this.sfxGain);
+    chestBoom.start(now);
+    chestBoom.stop(now + 0.48);
 
     const crack = ctx.createBufferSource();
     crack.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2600, now);
+    filter.frequency.setValueAtTime(2750, now);
     const cGain = ctx.createGain();
-    cGain.gain.setValueAtTime(0.45, now);
-    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    cGain.gain.setValueAtTime(0.48, now);
+    cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
     crack.connect(filter);
     filter.connect(cGain);
     cGain.connect(this.sfxGain);
     crack.start(now);
     crack.stop(now + 0.36);
+
+    [440, 659.25, 880].forEach((freq, idx) => {
+      const ring = ctx.createOscillator();
+      const rGain = ctx.createGain();
+      ring.type = 'triangle';
+      const t = now + idx * 0.018;
+      ring.frequency.setValueAtTime(freq, t);
+      ring.frequency.exponentialRampToValueAtTime(freq * 0.62, t + 0.32);
+      rGain.gain.setValueAtTime(0.11, t);
+      rGain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+      ring.connect(rGain);
+      rGain.connect(this.sfxGain!);
+      ring.start(t);
+      ring.stop(t + 0.36);
+    });
   }
 
   public playSidestep() {

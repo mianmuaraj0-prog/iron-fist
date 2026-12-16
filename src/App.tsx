@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar } from '@capacitor/status-bar';
 import { WifiOff } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { SplashScreenOverlay } from './components/SplashScreenOverlay';
 import { TitleScreen } from './components/TitleScreen';
 
@@ -71,6 +72,8 @@ import {
 import {
   AuthUserInfo,
   loadCloudSave,
+  signInWithGoogle,
+  signOutAccount,
   subscribeAuthState,
   syncPlayerToCloud,
 } from './game/leaderboard';
@@ -256,6 +259,9 @@ export default function App() {
   const [contextLost, setContextLost] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUserInfo | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const [earnedCoinsThisMatch, setEarnedCoinsThisMatch] = useState(0);
   const [earnedGemsThisMatch, setEarnedGemsThisMatch] = useState(0);
@@ -289,17 +295,79 @@ export default function App() {
   useEffect(() => {
     return subscribeAuthState((u) => {
       setAuthUser(u);
+      setAuthReady(true);
       if (u) {
+        setAuthError('');
+        const baseSave = saveDataRef.current;
+        const shouldAdoptName =
+          baseSave.progress.playerHandle === 'Contender' &&
+          u.displayName &&
+          u.displayName !== 'Contender' &&
+          u.displayName !== 'Guest Fighter';
+        const seededSave: SaveData = shouldAdoptName
+          ? {
+              ...baseSave,
+              progress: {
+                ...baseSave.progress,
+                playerHandle: u.displayName.slice(0, 40),
+              },
+            }
+          : baseSave;
+        if (shouldAdoptName) {
+          persistSaveData(seededSave);
+          setSaveData(seededSave);
+        }
+
+        const favFighter = seededSave.settings.lastP1Id || 'renji';
         loadCloudSave()
           .then((cloud) => {
             if (cloud) {
-              const merged = mergeCloudSave(saveDataRef.current, { progress: cloud });
+              const merged = mergeCloudSave(seededSave, { progress: cloud });
               setSaveData(merged);
+              return syncPlayerToCloud(merged.progress, merged.settings.lastP1Id || favFighter).then(
+                () => ensurePublicProfile(merged.progress, merged.settings.lastP1Id || favFighter),
+              );
             }
+            // Brand-new account: create users/{uid}, leaderboard/{uid}, and publicProfiles/{uid} immediately
+            return syncPlayerToCloud(seededSave.progress, favFighter).then(() =>
+              ensurePublicProfile(seededSave.progress, favFighter),
+            );
           })
-          .catch(() => {});
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : '';
+            if (msg && !msg.includes('permission-denied')) {
+              setAuthError('Cloud sync paused: check network connection.');
+            }
+          });
       }
     });
+  }, []);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    soundEngine.unlock();
+    soundEngine.playMenuConfirm();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleSignOut = useCallback(async () => {
+    soundEngine.playMenuMove();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      await signOutAccount();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Sign out failed.');
+    } finally {
+      setAuthBusy(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -1272,6 +1340,7 @@ export default function App() {
     (saveData.settings.touchControlsMode === 'auto' && isTouchDevice);
 
   return (
+    <ErrorBoundary>
     <main className="relative w-full h-[100dvh] max-w-full overflow-hidden bg-[#07080d]">
       {/* Isolated empty WebGL mount container */}
       <div ref={canvasMountRef} className="absolute inset-0 w-full h-full" />
@@ -1302,6 +1371,12 @@ export default function App() {
         <TitleScreen
           playMode={playMode}
           authUser={authUser}
+          authReady={authReady}
+          authBusy={authBusy}
+          authError={authError}
+          onGoogleSignIn={() => void handleGoogleSignIn()}
+          onSignOut={() => void handleSignOut()}
+          onDismissAuthError={() => setAuthError('')}
           onSelectMode={(m) => {
             soundEngine.unlock();
             soundEngine.playMenuMove();
@@ -1612,5 +1687,6 @@ export default function App() {
         )}
       </Suspense>
     </main>
+    </ErrorBoundary>
   );
 }

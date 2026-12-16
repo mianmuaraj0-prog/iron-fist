@@ -177,11 +177,21 @@ export const SocialMultiplayerModal: React.FC<SocialMultiplayerModalProps> = ({
     setBusy(true);
     try {
       const user = await fn();
-      setStatusMsg(`Signed in via ${user.providerLabel} as ${user.displayName}.`);
+      const effectiveProgress: PlayerProgress =
+        progress.playerHandle === 'Contender' &&
+        user.displayName &&
+        user.displayName !== 'Contender' &&
+        user.displayName !== 'Guest Fighter'
+          ? { ...progress, playerHandle: user.displayName.slice(0, 40) }
+          : progress;
       const cloud = await loadCloudSave();
       if (cloud) {
         onApplyCloudMerge(cloud);
-        setStatusMsg(`Signed in & merged Cloud Save for ${user.displayName}!`);
+        setStatusMsg(`Signed in via ${user.providerLabel} & merged Cloud Save for ${user.displayName}!`);
+      } else {
+        await syncPlayerToCloud(effectiveProgress, favoriteFighterId);
+        await ensurePublicProfile(effectiveProgress, favoriteFighterId);
+        setStatusMsg(`Account created & synced via ${user.providerLabel} for ${user.displayName}!`);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');

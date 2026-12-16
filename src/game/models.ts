@@ -24,12 +24,19 @@ export interface FighterRig {
   rightBrow: THREE.Mesh | null;
   leftShoulder: THREE.Group;
   leftElbow: THREE.Group;
+  leftWrist: THREE.Group;
   rightShoulder: THREE.Group;
   rightElbow: THREE.Group;
+  rightWrist: THREE.Group;
   leftHip: THREE.Group;
   leftKnee: THREE.Group;
+  leftAnkle: THREE.Group;
   rightHip: THREE.Group;
   rightKnee: THREE.Group;
+  rightAnkle: THREE.Group;
+  hairTailPivot: THREE.Group | null;
+  beltTailLeft: THREE.Group | null;
+  beltTailRight: THREE.Group | null;
   leftHandTrail: THREE.Mesh;
   rightHandTrail: THREE.Mesh;
   leftFootTrail: THREE.Mesh;
@@ -78,23 +85,27 @@ function createSculptedLathe(
   return geo;
 }
 
-function createSculptedTorso(bulk: number): THREE.LatheGeometry {
+function createSculptedTorso(bulk: number, isFemale = false): THREE.LatheGeometry {
+  const wScale = isFemale ? 1.07 : 1.22;
+  const dScale = isFemale ? 0.72 : 0.75;
+  const shoulderScale = isFemale ? 0.168 : 0.194;
+  const waistScale = isFemale ? 0.106 : 0.132;
   const geo = createSculptedLathe(
     [
       [0.008, -0.05],
-      [0.132 * bulk, -0.02],
-      [0.138 * bulk, 0.04],
-      [0.132 * bulk, 0.13],
-      [0.162 * bulk, 0.25],
-      [0.194 * bulk, 0.36],
-      [0.19 * bulk, 0.43],
-      [0.125 * bulk, 0.48],
-      [0.072 * bulk, 0.515],
+      [0.126 * bulk, -0.02],
+      [0.128 * bulk, 0.04],
+      [waistScale * bulk, 0.13],
+      [(isFemale ? 0.146 : 0.162) * bulk, 0.25],
+      [shoulderScale * bulk, 0.36],
+      [(isFemale ? 0.164 : 0.19) * bulk, 0.43],
+      [(isFemale ? 0.108 : 0.125) * bulk, 0.48],
+      [(isFemale ? 0.062 : 0.072) * bulk, 0.515],
       [0.008, 0.53],
     ],
     28,
-    1.22,
-    0.75,
+    wScale,
+    dScale,
   );
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -102,11 +113,11 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
     const y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Sculpted pectorals + central sternum plane
-    if (y > 0.23 && y < 0.45 && z > 0) {
-      const pecWave = Math.sin(((y - 0.23) / 0.22) * Math.PI);
-      const sternumDip = Math.exp(-Math.pow(x / 0.028, 2)) * 0.011;
-      z += 0.024 * pecWave - sternumDip;
+    // Sculpted pectorals / athletic bust + central sternum plane
+    if (y > 0.22 && y < 0.45 && z > 0) {
+      const pecWave = Math.sin(((y - 0.22) / 0.23) * Math.PI);
+      const sternumDip = Math.exp(-Math.pow(x / (isFemale ? 0.022 : 0.028), 2)) * (isFemale ? 0.016 : 0.011);
+      z += (isFemale ? 0.036 : 0.024) * pecWave - sternumDip;
     }
 
     // Clavicular collarbone ridge & anterior shoulder socket
@@ -118,22 +129,22 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
     // Rectus abdominis & oblique waist definition
     if (y >= 0.02 && y <= 0.23 && z > 0) {
       const abBell = Math.sin(((y - 0.02) / 0.21) * Math.PI);
-      if (Math.abs(x) < 0.095 * bulk) {
-        z += 0.013 * abBell;
+      if (Math.abs(x) < (isFemale ? 0.075 : 0.095) * bulk) {
+        z += (isFemale ? 0.008 : 0.013) * abBell;
       } else {
-        z *= 0.96;
+        z *= isFemale ? 0.93 : 0.96;
       }
     }
 
     // Latissimus V-taper & trapezius slope
-    if (y > 0.32 && y < 0.46 && Math.abs(x) > 0.08 * bulk) {
+    if (!isFemale && y > 0.32 && y < 0.46 && Math.abs(x) > 0.08 * bulk) {
       x *= 1.045;
     }
 
     // Posterior spinal groove & scapula fullness
     if (z < 0 && y > 0.06 && y < 0.46) {
       const spineDip = Math.exp(-Math.pow(x / 0.024, 2)) * 0.014;
-      const latSwell = Math.sin(((y - 0.06) / 0.4) * Math.PI) * 0.016;
+      const latSwell = Math.sin(((y - 0.06) / 0.4) * Math.PI) * (isFemale ? 0.01 : 0.016);
       z -= latSwell - spineDip;
     }
 
@@ -143,19 +154,20 @@ function createSculptedTorso(bulk: number): THREE.LatheGeometry {
   return geo;
 }
 
-function createSculptedPelvis(bulk: number): THREE.LatheGeometry {
+function createSculptedPelvis(bulk: number, isFemale = false): THREE.LatheGeometry {
+  const hipScale = isFemale ? 1.24 : 1.16;
   const geo = createSculptedLathe(
     [
       [0.01, -0.105],
-      [0.118 * bulk, -0.075],
-      [0.15 * bulk, -0.02],
-      [0.156 * bulk, 0.04],
-      [0.138 * bulk, 0.095],
+      [(isFemale ? 0.128 : 0.118) * bulk, -0.075],
+      [(isFemale ? 0.162 : 0.15) * bulk, -0.02],
+      [(isFemale ? 0.164 : 0.156) * bulk, 0.04],
+      [(isFemale ? 0.128 : 0.138) * bulk, 0.095],
       [0.01, 0.11],
     ],
     24,
-    1.16,
-    0.82,
+    hipScale,
+    isFemale ? 0.85 : 0.82,
   );
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -166,7 +178,7 @@ function createSculptedPelvis(bulk: number): THREE.LatheGeometry {
     if (z < 0 && y < 0.04) {
       const gluteCurve = Math.sin(Math.max(0, (y + 0.09) / 0.13) * Math.PI);
       const cleft = Math.exp(-Math.pow(x / 0.022, 2)) * 0.01;
-      z -= 0.02 * gluteCurve - cleft;
+      z -= (isFemale ? 0.028 : 0.02) * gluteCurve - cleft;
     }
     pos.setXYZ(i, x, y, z);
   }
@@ -358,7 +370,7 @@ function createSculptedFoot(bulk: number, side: -1 | 1): THREE.BufferGeometry {
   return geo;
 }
 
-function createSculptedHeadGeometry(): THREE.SphereGeometry {
+function createSculptedHeadGeometry(isFemale = false): THREE.SphereGeometry {
   // Realistic adult athletic cranial proportions (~24.5cm tall, 17cm wide)
   // Front face center is at phi = PI/2 (u=0.5, z>0), matching textures.ts faceMap!
   const geo = new THREE.SphereGeometry(0.106, 36, 26, -Math.PI / 2, Math.PI * 2);
@@ -368,13 +380,13 @@ function createSculptedHeadGeometry(): THREE.SphereGeometry {
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    y *= 1.18;
-    x *= 0.81;
-    z *= 0.99;
+    y *= isFemale ? 1.15 : 1.18;
+    x *= isFemale ? 0.77 : 0.81;
+    z *= isFemale ? 0.96 : 0.99;
 
-    const nx = x / (0.106 * 0.81);
-    const ny = y / (0.106 * 1.18);
-    const nz = z / (0.106 * 0.99);
+    const nx = x / (0.106 * (isFemale ? 0.77 : 0.81));
+    const ny = y / (0.106 * (isFemale ? 1.15 : 1.18));
+    const nz = z / (0.106 * (isFemale ? 0.96 : 0.99));
 
     if (nz > 0.25) {
       // Forehead flattening & subtle temple hollows
@@ -385,9 +397,9 @@ function createSculptedHeadGeometry(): THREE.SphereGeometry {
         }
       }
 
-      // Supraorbital brow ridge
+      // Supraorbital brow ridge (softer on female faces)
       const browDist = Math.exp(-Math.pow((ny - 0.24) / 0.11, 2)) * Math.max(0, 1 - Math.abs(nx) / 0.78);
-      z += 0.009 * browDist;
+      z += (isFemale ? 0.005 : 0.009) * browDist;
 
       // Recessed orbital eye sockets (allows 3D eyes to nest cleanly inside real sockets!)
       const leftEyeDist = Math.hypot((nx + 0.34) / 0.24, (ny - 0.1) / 0.13);
@@ -405,19 +417,18 @@ function createSculptedHeadGeometry(): THREE.SphereGeometry {
         cheekL < 1 ? Math.cos(cheekL * Math.PI * 0.5) : 0,
         cheekR < 1 ? Math.cos(cheekR * Math.PI * 0.5) : 0,
       );
-      z += 0.009 * cheek;
+      z += (isFemale ? 0.011 : 0.009) * cheek;
       x += Math.sign(x) * 0.004 * cheek;
 
       // Integrated sculpted 3D human nose (bridge descending to nasal tip + subtle alae)
       if (ny > -0.22 && ny < 0.22 && Math.abs(nx) < 0.21) {
-        const bridgeProfile = Math.exp(-Math.pow(nx / 0.095, 2));
-        const verticalT = (0.22 - ny) / 0.44; // 0 at bridge top, 1 at nostril base
+        const bridgeProfile = Math.exp(-Math.pow(nx / (isFemale ? 0.082 : 0.095), 2));
+        const verticalT = (0.22 - ny) / 0.44;
         const projection = verticalT < 0.76 ? verticalT / 0.76 : Math.max(0, (1 - verticalT) / 0.24);
-        z += 0.022 * bridgeProfile * projection;
-        // Subtle nostril flare near nose base
+        z += (isFemale ? 0.019 : 0.022) * bridgeProfile * projection;
         if (verticalT > 0.52 && verticalT < 0.88 && Math.abs(nx) > 0.075) {
-          const ala = Math.exp(-Math.pow((Math.abs(nx) - 0.125) / 0.055, 2));
-          z += 0.007 * ala;
+          const ala = Math.exp(-Math.pow((Math.abs(nx) - 0.12) / 0.052, 2));
+          z += (isFemale ? 0.005 : 0.007) * ala;
         }
       }
 
@@ -425,20 +436,18 @@ function createSculptedHeadGeometry(): THREE.SphereGeometry {
       if (ny > -0.45 && ny < -0.25 && Math.abs(nx) < 0.34) {
         const mouthW = Math.cos((nx / 0.34) * (Math.PI * 0.5));
         const mouthH = Math.sin(((ny + 0.45) / 0.2) * Math.PI);
-        z += 0.008 * mouthW * mouthH;
+        z += (isFemale ? 0.0095 : 0.008) * mouthW * mouthH;
       }
     }
 
-    // Chiseled human jawline, mandibular angle & chin
+    // Chiseled human jawline, mandibular angle & chin (tapered V-line on female fighters)
     if (ny < -0.08) {
       const jawT = Math.min(1, (-ny - 0.08) / 0.92);
-      x *= 1 - jawT * 0.42;
+      x *= 1 - jawT * (isFemale ? 0.52 : 0.42);
       if (nz > 0) {
-        // Chin prominence
-        const chinCenter = Math.exp(-Math.pow(nx / 0.28, 2));
-        z += jawT * (0.011 + 0.011 * chinCenter);
+        const chinCenter = Math.exp(-Math.pow(nx / (isFemale ? 0.24 : 0.28), 2));
+        z += jawT * ((isFemale ? 0.008 : 0.011) + (isFemale ? 0.009 : 0.011) * chinCenter);
       } else {
-        // Clean under-jaw neck transition posteriorly
         z *= 1 - jawT * 0.32;
       }
     }
@@ -659,6 +668,8 @@ export function buildFighterRig(
           ? '#6b3a24'
           : '#2f455c';
 
+  const isFemale = profile.gender === 'female';
+
   const texSet = createFighterTextures(
     p.skin,
     `#${topColor.getHexString()}`,
@@ -667,6 +678,7 @@ export function buildFighterRig(
     eyeColor,
     maxAnisotropy,
     `#${hairColor.getHexString()}`,
+    isFemale,
   );
 
   // Subsurface-like dermal sheen color blended with individual skin tone
@@ -844,20 +856,23 @@ export function buildFighterRig(
         ? 1.09
         : profile.style === 'muaythai'
           ? 1.07
-          : profile.style === 'kunoichi'
+          : isFemale
             ? 0.9
-            : profile.style === 'capoeira' || profile.style === 'tangoPlaymaker'
-              ? 0.96
-              : profile.style === 'aerialStriker' || profile.style === 'cricketStriker'
-                ? 1.01
-                : 1.0;
+            : profile.style === 'kunoichi'
+              ? 0.93
+              : profile.style === 'capoeira' || profile.style === 'tangoPlaymaker'
+                ? 0.96
+                : profile.style === 'aerialStriker' || profile.style === 'cricketStriker'
+                  ? 1.01
+                  : 1.0;
+  const limbBulk = isFemale ? bulk * 0.91 : bulk;
 
   const hips = new THREE.Group();
   hips.position.set(0, 0.935, 0);
   root.add(hips);
 
   const pelvisMesh = new THREE.Mesh(
-    trackGeo(createSculptedPelvis(bulk)),
+    trackGeo(createSculptedPelvis(bulk, isFemale)),
     pantsMat,
   );
   pelvisMesh.castShadow = true;
@@ -869,7 +884,7 @@ export function buildFighterRig(
     accStyle === 'champion_belt' ? metalAccentMat : trimMat,
   );
   beltTorus.rotation.x = Math.PI / 2;
-  beltTorus.scale.set(1.16, 0.82, 1);
+  beltTorus.scale.set(isFemale ? 1.24 : 1.16, 0.84, 1);
   beltTorus.position.y = 0.075;
   beltTorus.castShadow = true;
   hips.add(beltTorus);
@@ -884,20 +899,27 @@ export function buildFighterRig(
     hips.add(champPlate);
   }
 
+  let beltTailLeft: THREE.Group | null = null;
+  let beltTailRight: THREE.Group | null = null;
   if (profile.style === 'karate' || profile.style === 'taekwondo' || profile.style === 'kunoichi') {
     [-1, 1].forEach((side) => {
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(side * 0.04, 0.068, 0.134 * bulk);
+      hips.add(tailPivot);
       const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.036, 0.065, 0.134 * bulk),
-        new THREE.Vector3(side * 0.068, -0.055, 0.148 * bulk),
-        new THREE.Vector3(side * 0.095, -0.185, 0.138 * bulk),
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(side * 0.032, -0.115, 0.018),
+        new THREE.Vector3(side * 0.056, -0.245, 0.008),
       ]);
       const tail = new THREE.Mesh(
-        trackGeo(new THREE.TubeGeometry(curve, 10, 0.015, 8, false)),
+        trackGeo(new THREE.TubeGeometry(curve, 10, 0.014, 8, false)),
         trimMat,
       );
       tail.scale.set(1.35, 1, 0.45);
       tail.castShadow = true;
-      hips.add(tail);
+      tailPivot.add(tail);
+      if (side === -1) beltTailLeft = tailPivot;
+      else beltTailRight = tailPivot;
     });
   }
 
@@ -906,11 +928,12 @@ export function buildFighterRig(
   hips.add(torso);
 
   const bareChest =
+    !isFemale &&
     (profile.style === 'karate' || profile.style === 'lucha' || profile.style === 'muaythai') &&
     outfitStyle === 'default';
 
   const torsoMesh = new THREE.Mesh(
-    trackGeo(createSculptedTorso(bulk)),
+    trackGeo(createSculptedTorso(bulk, isFemale)),
     bareChest ? skinMat : topMat,
   );
   torsoMesh.castShadow = true;
@@ -1087,10 +1110,10 @@ export function buildFighterRig(
     trackGeo(
       createSculptedLathe(
         [
-          [0.072 * bulk, -0.025],
-          [0.062 * bulk, 0.01],
-          [0.05 * bulk, 0.055],
-          [0.053 * bulk, 0.11],
+          [(isFemale ? 0.058 : 0.072) * bulk, -0.025],
+          [(isFemale ? 0.049 : 0.062) * bulk, 0.01],
+          [(isFemale ? 0.041 : 0.05) * bulk, 0.055],
+          [(isFemale ? 0.044 : 0.053) * bulk, 0.11],
         ],
         18,
         0.95,
@@ -1103,7 +1126,7 @@ export function buildFighterRig(
   head.add(neck);
 
   const cranium = new THREE.Mesh(
-    trackGeo(createSculptedHeadGeometry()),
+    trackGeo(createSculptedHeadGeometry(isFemale)),
     profile.style === 'lucha' && maskStyle === 'none' ? trimMat : faceMat,
   );
   cranium.position.y = 0.168;
@@ -1117,7 +1140,7 @@ export function buildFighterRig(
   let leftBrow: THREE.Mesh | null = null;
   let rightBrow: THREE.Mesh | null = null;
   if (!(profile.style === 'lucha' && maskStyle === 'none')) {
-    const browGeo = trackGeo(new THREE.CapsuleGeometry(0.0028, 0.022, 4, 8));
+    const browGeo = trackGeo(new THREE.CapsuleGeometry(isFemale ? 0.0021 : 0.0028, 0.022, 4, 8));
     [-1, 1].forEach((side) => {
       const eyeMesh = new THREE.Mesh(
         trackGeo(new THREE.SphereGeometry(0.0122, 16, 12)),
@@ -1125,14 +1148,14 @@ export function buildFighterRig(
       );
       // Sphere front (u=0.5) is +X for standard UV unless rotated: Rotate Y by +PI/2 so u=0.5 (iris center) faces +Z!
       eyeMesh.rotation.y = Math.PI / 2;
-      eyeMesh.position.set(side * 0.0285, 0.181, 0.0815);
+      eyeMesh.position.set(side * (isFemale ? 0.027 : 0.0285), 0.181, isFemale ? 0.0785 : 0.0815);
       head.add(eyeMesh);
 
       const upperLid = new THREE.Mesh(
         trackGeo(new THREE.SphereGeometry(0.0132, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.48)),
         skinMat,
       );
-      upperLid.position.set(side * 0.0285, 0.1822, 0.0815);
+      upperLid.position.set(side * (isFemale ? 0.027 : 0.0285), 0.1822, isFemale ? 0.0785 : 0.0815);
       upperLid.rotation.x = 0.14;
       upperLid.rotation.z = side * -0.08;
       head.add(upperLid);
@@ -1140,9 +1163,9 @@ export function buildFighterRig(
       else rightUpperLid = upperLid;
 
       const brow = new THREE.Mesh(browGeo, hairMat);
-      brow.position.set(side * 0.029, 0.202, 0.087);
+      brow.position.set(side * (isFemale ? 0.0275 : 0.029), isFemale ? 0.203 : 0.202, isFemale ? 0.084 : 0.087);
       brow.rotation.z = Math.PI / 2 + side * -0.09;
-      brow.scale.set(0.75, 1, 0.72);
+      brow.scale.set(isFemale ? 0.58 : 0.75, 1, isFemale ? 0.56 : 0.72);
       head.add(brow);
       if (side === -1) leftBrow = brow;
       else rightBrow = brow;
@@ -1155,19 +1178,21 @@ export function buildFighterRig(
       trackGeo(createSculptedEarGeometry(side as -1 | 1)),
       skinMat,
     );
-    ear.position.set(side * 0.085, 0.162, -0.008);
+    ear.position.set(side * (isFemale ? 0.08 : 0.085), 0.162, -0.008);
     ear.rotation.y = side * 0.24;
     ear.rotation.z = side * -0.08;
     head.add(ear);
   });
 
   // Realistic Sculpted Human Hair (zero sphere balls or pipe worms)
+  let hairTailPivot: THREE.Group | null = null;
   const addHairCap = (volumeTop = 1.0, thetaEnd = Math.PI * 0.56) => {
     const hairCap = new THREE.Mesh(
       trackGeo(createSculptedHairShell(0.0045, thetaEnd, volumeTop)),
       hairMat,
     );
     hairCap.position.set(0, 0.172, -0.006);
+    hairCap.scale.x = isFemale ? 0.96 : 1.0;
     hairCap.rotation.x = -0.22;
     hairCap.castShadow = true;
     head.add(hairCap);
@@ -1223,26 +1248,28 @@ export function buildFighterRig(
     tie.position.set(0, 0.238, -0.102);
     tie.rotation.x = 0.6;
     head.add(tie);
+    hairTailPivot = new THREE.Group();
+    hairTailPivot.position.set(0, 0.238, -0.108);
+    hairTailPivot.rotation.x = -0.35;
+    head.add(hairTailPivot);
     const tail = new THREE.Mesh(
       trackGeo(
         createSculptedLathe(
           [
-            [0.005, -0.19],
-            [0.018, -0.13],
-            [0.026, -0.06],
-            [0.021, 0.0],
+            [0.005, -0.22],
+            [0.02, -0.14],
+            [0.028, -0.06],
+            [0.022, 0.0],
           ],
           14,
-          1.1,
-          0.72,
+          1.12,
+          0.74,
         ),
       ),
       hairMat,
     );
-    tail.position.set(0, 0.238, -0.108);
-    tail.rotation.x = -0.35;
     tail.castShadow = true;
-    head.add(tail);
+    hairTailPivot.add(tail);
   } else {
     if (profile.style === 'karate') {
       addHairCap(1.15);
@@ -1269,7 +1296,7 @@ export function buildFighterRig(
         lock.castShadow = true;
         head.add(lock);
       }
-    } else if (profile.style === 'taekwondo') {
+    } else if (profile.style === 'taekwondo' && !isFemale) {
       addHairCap(1.08);
       const band = new THREE.Mesh(
         trackGeo(new THREE.TorusGeometry(0.095, 0.011, 8, 22)),
@@ -1300,28 +1327,31 @@ export function buildFighterRig(
         dread.castShadow = true;
         head.add(dread);
       }
-    } else if (profile.style === 'kunoichi') {
-      addHairCap(1.02);
+    } else if (profile.style === 'kunoichi' || isFemale) {
+      addHairCap(1.04);
+      hairTailPivot = new THREE.Group();
+      hairTailPivot.position.set(0, 0.242, -0.1);
+      hairTailPivot.rotation.x = -0.34;
+      head.add(hairTailPivot);
+
       const tail = new THREE.Mesh(
         trackGeo(
           createSculptedLathe(
             [
-              [0.004, -0.18],
-              [0.017, -0.11],
-              [0.025, -0.04],
-              [0.019, 0.0],
+              [0.004, -0.22],
+              [0.019, -0.13],
+              [0.027, -0.04],
+              [0.021, 0.0],
             ],
             14,
-            1.1,
-            0.7,
+            1.15,
+            0.72,
           ),
         ),
         hairMat,
       );
-      tail.position.set(0, 0.242, -0.1);
-      tail.rotation.x = -0.34;
       tail.castShadow = true;
-      head.add(tail);
+      hairTailPivot.add(tail);
 
       const ribbon = new THREE.Mesh(
         trackGeo(new THREE.TorusGeometry(0.023, 0.007, 8, 14)),
@@ -1453,9 +1483,9 @@ export function buildFighterRig(
   }
 
   function buildHumanHand(parent: THREE.Group, side: -1 | 1, bareKnuckleSkin: boolean) {
-    const handGroup = new THREE.Group();
-    handGroup.position.set(0, -0.242, 0.008);
-    parent.add(handGroup);
+    const wrist = new THREE.Group();
+    wrist.position.set(0, -0.242, 0.008);
+    parent.add(wrist);
 
     const handSkinOrGloveMat = bareKnuckleSkin ? skinMat : gloveMat;
     const fistWrapMat = bareKnuckleSkin && glovesStyle === 'default' ? trimMat : gloveMat;
@@ -1466,9 +1496,9 @@ export function buildFighterRig(
         createSculptedLathe(
           [
             [0.006, -0.056],
-            [0.033 * bulk, -0.045],
-            [0.036 * bulk, -0.018],
-            [0.029 * bulk, 0.008],
+            [0.033 * limbBulk, -0.045],
+            [0.036 * limbBulk, -0.018],
+            [0.029 * limbBulk, 0.008],
             [0.006, 0.014],
           ],
           14,
@@ -1479,49 +1509,64 @@ export function buildFighterRig(
       handSkinOrGloveMat,
     );
     palm.castShadow = true;
-    handGroup.add(palm);
+    wrist.add(palm);
 
-    // Padded MMA knuckle wrap / glove guard across back of metacarpals
+    // Contoured anatomical MMA knuckle guard across back of metacarpals (no boxy primitives)
     const knuckleGuard = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.068 * bulk, 0.036 * bulk, 0.024 * bulk)),
+      trackGeo(
+        createSculptedLathe(
+          [
+            [0.004, -0.022],
+            [0.032 * limbBulk, -0.014],
+            [0.036 * limbBulk, 0.0],
+            [0.03 * limbBulk, 0.014],
+            [0.004, 0.02],
+          ],
+          14,
+          1.12,
+          0.55,
+        ),
+      ),
       fistWrapMat,
     );
-    knuckleGuard.position.set(0, -0.034, 0.012 * bulk);
-    knuckleGuard.rotation.x = 0.12;
+    knuckleGuard.position.set(0, -0.033, 0.013 * limbBulk);
+    knuckleGuard.rotation.x = 0.14;
     knuckleGuard.castShadow = true;
-    handGroup.add(knuckleGuard);
+    wrist.add(knuckleGuard);
 
-    // 4 Individual Anatomical Curled Fingers (index, middle, ring, pinky)
+    // 4 Individual Anatomical Curled Fingers (staggered realistic curl)
     const fingerSpecs = [
       { ox: -side * 0.024, len: 0.042, r: 0.0092 },
       { ox: -side * 0.008, len: 0.046, r: 0.0095 },
       { ox: side * 0.008, len: 0.043, r: 0.009 },
       { ox: side * 0.023, len: 0.036, r: 0.0082 },
     ];
-    const fingerGeo = trackGeo(new THREE.CapsuleGeometry(0.0088 * bulk, 0.024, 4, 8));
+    const fingerGeo = trackGeo(new THREE.CapsuleGeometry(0.0088 * limbBulk, 0.024, 4, 8));
     fingerSpecs.forEach((f, idx) => {
       const finger = new THREE.Mesh(fingerGeo, handSkinOrGloveMat);
       finger.scale.set(f.r / 0.0088, f.len / 0.042, (f.r / 0.0088) * 1.15);
-      finger.position.set(f.ox * bulk, -0.056 + idx * 0.0012, 0.016 * bulk);
-      finger.rotation.x = 1.05; // curled cleanly inward toward palm
+      finger.position.set(f.ox * limbBulk, -0.056 + idx * 0.0012, 0.016 * limbBulk);
+      finger.rotation.x = 0.88 + idx * 0.11;
       finger.castShadow = true;
-      handGroup.add(finger);
+      wrist.add(finger);
     });
 
-    // Opposable Anatomical Thumb tucked tightly over curled fingers
+    // Opposable Anatomical Thumb tucked naturally across curled fingers
     const thumb = new THREE.Mesh(
-      trackGeo(new THREE.CapsuleGeometry(0.0096 * bulk, 0.028, 4, 8)),
+      trackGeo(new THREE.CapsuleGeometry(0.0096 * limbBulk, 0.028, 4, 8)),
       handSkinOrGloveMat,
     );
-    thumb.position.set(-side * 0.031 * bulk, -0.034, 0.023 * bulk);
+    thumb.position.set(-side * 0.031 * limbBulk, -0.034, 0.023 * limbBulk);
     thumb.rotation.set(0.88, side * 0.25, side * 0.72);
     thumb.castShadow = true;
-    handGroup.add(thumb);
+    wrist.add(thumb);
+
+    return wrist;
   }
 
   function buildArm(side: -1 | 1) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.214 * bulk, 0.425, 0);
+    shoulder.position.set(side * (isFemale ? 0.186 : 0.214) * bulk, 0.425, 0);
     torso.add(shoulder);
 
     const armCovered =
@@ -1535,9 +1580,9 @@ export function buildFighterRig(
     const armMat = armCovered ? topMat : skinMat;
     const bareForearm = !armCovered || profile.style === 'muaythai' || profile.style === 'karate';
 
-    // Seamless anatomical upper arm with cupped deltoid cap (no robot shoulder ball!)
+    // Seamless anatomical upper arm with cupped deltoid cap
     const upperArm = new THREE.Mesh(
-      trackGeo(createSculptedUpperArm(bulk)),
+      trackGeo(createSculptedUpperArm(limbBulk)),
       armMat,
     );
     upperArm.castShadow = true;
@@ -1546,7 +1591,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai') {
       const praJiad = new THREE.Mesh(
-        trackGeo(new THREE.TorusGeometry(0.064 * bulk, 0.01, 8, 16)),
+        trackGeo(new THREE.TorusGeometry(0.064 * limbBulk, 0.01, 8, 16)),
         trimMat,
       );
       praJiad.rotation.x = Math.PI / 2;
@@ -1558,9 +1603,9 @@ export function buildFighterRig(
     elbow.position.set(0, -0.27, 0);
     shoulder.add(elbow);
 
-    // Seamless anatomical forearm cupped inside elbow (no robot elbow ball!)
+    // Seamless anatomical forearm cupped inside elbow
     const forearm = new THREE.Mesh(
-      trackGeo(createSculptedForearm(bulk)),
+      trackGeo(createSculptedForearm(limbBulk)),
       bareForearm ? skinMat : armMat,
     );
     forearm.castShadow = true;
@@ -1569,7 +1614,7 @@ export function buildFighterRig(
 
     if (glovesStyle === 'titanium_gauntlets' || profile.style === 'muaythai') {
       const wrapPlate = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.045 * bulk, 0.036 * bulk, 0.145, 16)),
+        trackGeo(new THREE.CylinderGeometry(0.045 * limbBulk, 0.036 * limbBulk, 0.145, 16)),
         glovesStyle === 'titanium_gauntlets' ? gloveMat : trimMat,
       );
       wrapPlate.scale.set(0.92, 1, 1.06);
@@ -1579,7 +1624,7 @@ export function buildFighterRig(
 
     // Sleek athletic wrist tape
     const wristWrap = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.037 * bulk, 0.035 * bulk, 0.056, 16)),
+      trackGeo(new THREE.CylinderGeometry(0.037 * limbBulk, 0.035 * limbBulk, 0.056, 16)),
       trimMat,
     );
     wristWrap.scale.set(0.9, 1, 1.06);
@@ -1593,14 +1638,14 @@ export function buildFighterRig(
         profile.style === 'kunoichi' ||
         profile.style === 'capoeira' ||
         profile.style === 'muaythai');
-    buildHumanHand(elbow, side, isBareKnuckleStyle);
+    const wrist = buildHumanHand(elbow, side, isBareKnuckleStyle);
 
     const trail = createTrailMesh(trackGeo, trackMat, p.primary, 0.46);
     trail.position.set(0, -0.265, 0.035);
     trail.rotation.y = Math.PI / 2;
     elbow.add(trail);
 
-    return { shoulder, elbow, trail };
+    return { shoulder, elbow, wrist, trail };
   }
 
   const leftArm = buildArm(-1);
@@ -1608,12 +1653,12 @@ export function buildFighterRig(
 
   function buildLeg(side: -1 | 1) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.106 * bulk, -0.02, 0);
+    hip.position.set(side * (isFemale ? 0.112 : 0.106) * bulk, -0.02, 0);
     hips.add(hip);
 
-    // Seamless anatomical thigh cupped into pelvis/glutes (no robot hip ball!)
+    // Seamless anatomical thigh cupped into pelvis/glutes
     const thigh = new THREE.Mesh(
-      trackGeo(createSculptedThigh(bulk)),
+      trackGeo(createSculptedThigh(limbBulk)),
       pantsMat,
     );
     thigh.castShadow = true;
@@ -1627,9 +1672,9 @@ export function buildFighterRig(
     const bareLowerLeg =
       (profile.style === 'muaythai' || profile.style === 'capoeira') && outfitStyle === 'default';
 
-    // Seamless anatomical calf & Achilles cupped inside knee (no robot knee ball!)
+    // Seamless anatomical calf & Achilles cupped inside knee
     const shin = new THREE.Mesh(
-      trackGeo(createSculptedShin(bulk)),
+      trackGeo(createSculptedShin(limbBulk)),
       bareLowerLeg ? skinMat : pantsMat,
     );
     shin.castShadow = true;
@@ -1638,7 +1683,7 @@ export function buildFighterRig(
 
     if (profile.style === 'muaythai' || shoesStyle === 'gold_greaves') {
       const shinGuard = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.05 * bulk, 0.041 * bulk, 0.17, 16)),
+        trackGeo(new THREE.CylinderGeometry(0.05 * limbBulk, 0.041 * limbBulk, 0.17, 16)),
         shoesStyle === 'gold_greaves' ? shoeMat : trimMat,
       );
       shinGuard.scale.set(0.94, 1, 1.06);
@@ -1646,9 +1691,9 @@ export function buildFighterRig(
       knee.add(shinGuard);
     }
 
-    const footGroup = new THREE.Group();
-    footGroup.position.set(0, -0.455, 0.015);
-    knee.add(footGroup);
+    const ankle = new THREE.Group();
+    ankle.position.set(0, -0.455, 0.015);
+    knee.add(ankle);
 
     const isBarefootStyle =
       shoesStyle === 'default' &&
@@ -1658,32 +1703,30 @@ export function buildFighterRig(
         profile.style === 'capoeira' ||
         profile.style === 'kunoichi');
 
-    // Continuous anatomical human foot or sleek sculpted athletic shoe (no sphere+capsule+box!)
+    // Continuous anatomical human foot or sleek sculpted athletic shoe
     const footMesh = new THREE.Mesh(
-      trackGeo(createSculptedFoot(bulk, side)),
+      trackGeo(createSculptedFoot(limbBulk, side)),
       isBarefootStyle ? skinMat : shoeMat,
     );
     footMesh.castShadow = true;
     footMesh.receiveShadow = true;
-    footGroup.add(footMesh);
+    ankle.add(footMesh);
 
     if (isBarefootStyle) {
-      // Traditional martial-arts cloth ankle & instep wrap
       const ankleWrap = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.037 * bulk, 0.039 * bulk, 0.058, 14)),
+        trackGeo(new THREE.CylinderGeometry(0.037 * limbBulk, 0.039 * limbBulk, 0.058, 14)),
         trimMat,
       );
       ankleWrap.position.set(0, 0.036, -0.015);
-      footGroup.add(ankleWrap);
+      ankle.add(ankleWrap);
     } else {
-      // Slim anatomical contoured sneaker/boot outsole
       const outsole = new THREE.Mesh(
-        trackGeo(createSculptedFoot(bulk * 1.02, side)),
+        trackGeo(createSculptedFoot(limbBulk * 1.02, side)),
         trimMat,
       );
       outsole.scale.set(1.02, 0.24, 1.02);
       outsole.position.set(0, -0.018, 0);
-      footGroup.add(outsole);
+      ankle.add(outsole);
     }
 
     const trail = createTrailMesh(trackGeo, trackMat, p.secondary, 0.56);
@@ -1691,7 +1734,7 @@ export function buildFighterRig(
     trail.rotation.y = Math.PI / 2;
     knee.add(trail);
 
-    return { hip, knee, trail };
+    return { hip, knee, ankle, trail };
   }
 
   const leftLeg = buildLeg(-1);
@@ -1708,12 +1751,19 @@ export function buildFighterRig(
     rightBrow,
     leftShoulder: leftArm.shoulder,
     leftElbow: leftArm.elbow,
+    leftWrist: leftArm.wrist,
     rightShoulder: rightArm.shoulder,
     rightElbow: rightArm.elbow,
+    rightWrist: rightArm.wrist,
     leftHip: leftLeg.hip,
     leftKnee: leftLeg.knee,
+    leftAnkle: leftLeg.ankle,
     rightHip: rightLeg.hip,
     rightKnee: rightLeg.knee,
+    rightAnkle: rightLeg.ankle,
+    hairTailPivot,
+    beltTailLeft,
+    beltTailRight,
     leftHandTrail: leftArm.trail,
     rightHandTrail: rightArm.trail,
     leftFootTrail: leftLeg.trail,
@@ -1829,10 +1879,17 @@ export function applyFighterPose(
   let lHipX = -0.28;
   let lHipZ = -0.1;
   let lKneeX = 0.44;
+  let lAnkleX = -0.14;
 
   let rHipX = 0.24;
   let rHipZ = 0.1;
   let rKneeX = 0.36;
+  let rAnkleX = -0.22;
+
+  let lWristX = 0;
+  let lWristZ = 0;
+  let rWristX = 0;
+  let rWristZ = 0;
 
   let snapSpeed = 16;
 
@@ -1869,6 +1926,8 @@ export function applyFighterPose(
     rHipX = (isLowShinobi ? 0.34 : 0.26) - weightShift * (style === 'capoeira' ? 0.12 : 0.025);
     lKneeX = isLowShinobi ? 0.7 : 0.46;
     rKneeX = isLowShinobi ? 0.58 : 0.4;
+    lAnkleX = -(lHipX + lKneeX) * 0.65;
+    rAnkleX = -(rHipX + rKneeX) * 0.65;
   } else if (state === 'intro') {
     const salute = Math.sin(Math.min(1, progress * 1.2) * Math.PI);
     hipsY = 0.925;
@@ -1886,10 +1945,13 @@ export function applyFighterPose(
     rHipX = 0.18;
     lKneeX = 0.3;
     rKneeX = 0.3;
+    lAnkleX = -0.12;
+    rAnkleX = -0.12;
     snapSpeed = 14;
   } else if (state === 'walkFwd' || state === 'walkBack') {
     const dir = state === 'walkFwd' ? 1 : -1;
     const cycle = Math.sin(t * 10.6 * dir);
+    const stride = Math.cos(t * 10.6 * dir);
     const doubleStep = Math.abs(Math.cos(t * 10.6));
     hipsY = 0.892 + doubleStep * 0.026;
     hipsRy = 0.22 + cycle * 0.1;
@@ -1901,6 +1963,8 @@ export function applyFighterPose(
     rHipX = -cycle * 0.52;
     lKneeX = Math.max(0.18, -cycle * 0.5 + 0.36);
     rKneeX = Math.max(0.18, cycle * 0.5 + 0.36);
+    lAnkleX = stride * 0.34 - lKneeX * 0.35;
+    rAnkleX = -stride * 0.34 - rKneeX * 0.35;
     lShX = -0.9 - cycle * 0.18;
     rShX = -1.02 + cycle * 0.18;
     lElX = -1.62;
@@ -1908,6 +1972,7 @@ export function applyFighterPose(
     snapSpeed = 24;
   } else if (state === 'runFwd') {
     const cycle = Math.sin(t * 15.2);
+    const stride = Math.cos(t * 15.2);
     const strideBob = Math.abs(Math.cos(t * 15.2));
     hipsY = 0.865 + strideBob * 0.042;
     hipsRy = cycle * 0.12;
@@ -1919,6 +1984,8 @@ export function applyFighterPose(
     rHipX = -cycle * 0.78;
     lKneeX = Math.max(0.2, -cycle * 0.68 + 0.52);
     rKneeX = Math.max(0.2, cycle * 0.68 + 0.52);
+    lAnkleX = stride * 0.45 - 0.12;
+    rAnkleX = -stride * 0.45 - 0.12;
     lShX = -0.78 - cycle * 0.55;
     rShX = -0.82 + cycle * 0.55;
     lElX = -1.56;
@@ -1933,6 +2000,8 @@ export function applyFighterPose(
     rHipX = 0.3;
     lKneeX = 0.65;
     rKneeX = 0.6;
+    lAnkleX = -0.25;
+    rAnkleX = -0.25;
     snapSpeed = 28;
   } else if (state === 'guard' || state === 'guardHit') {
     const recoil = state === 'guardHit' ? Math.sin(Math.min(1, progress) * Math.PI) : 0;
@@ -1951,6 +2020,8 @@ export function applyFighterPose(
     rHipX = 0.36;
     lKneeX = 0.68;
     rKneeX = 0.58;
+    lAnkleX = -0.24;
+    rAnkleX = -0.22;
     snapSpeed = 28;
   } else if (state === 'jump') {
     hipsY = 0.9;
@@ -1959,6 +2030,8 @@ export function applyFighterPose(
     rHipX = -0.5;
     lKneeX = 1.28;
     rKneeX = 1.04;
+    lAnkleX = 0.38;
+    rAnkleX = 0.32;
     lShX = -1.18;
     rShX = -1.18;
   } else if (state === 'jabLeft') {
@@ -1972,6 +2045,7 @@ export function applyFighterPose(
     lShX = -0.92 - ext * 0.82;
     lShZ = 0.2 - fwd * 0.24;
     lElX = -1.52 + fwd * 1.44;
+    lWristZ = fwd * 0.28;
     // Right hand stays glued tight to chin!
     rShX = -1.24;
     rShZ = -0.18;
@@ -1989,6 +2063,7 @@ export function applyFighterPose(
     rShX = -0.96 - ext * 0.84;
     rShZ = -0.2 + fwd * 0.24;
     rElX = -1.56 + fwd * 1.48;
+    rWristZ = -fwd * 0.32;
     lShX = -1.22;
     lShZ = 0.16;
     lElX = -1.92;
@@ -2006,6 +2081,7 @@ export function applyFighterPose(
     rShX = -0.6 - thrust * 2.12;
     rShZ = -0.1;
     rElX = -1.35 + thrust * 0.96;
+    rWristX = -thrust * 0.24;
     lShX = -1.24;
     lElX = -1.88;
     lHipX = -0.54;
@@ -2022,6 +2098,7 @@ export function applyFighterPose(
     headRy = -hipsRy * 0.85;
     lHipX = -0.26 - k * 1.42;
     lKneeX = 0.44 - k * 0.4;
+    lAnkleX = k * 0.56;
     rHipX = 0.14;
     rKneeX = 0.22;
     lShX = -0.78;
@@ -2039,6 +2116,7 @@ export function applyFighterPose(
     rHipX = -k * 1.5;
     rHipZ = k * 0.56;
     rKneeX = 0.08;
+    rAnkleX = k * 0.62;
     lShX = -0.65;
     lShZ = 0.65 * k;
     rShX = -0.96;
@@ -2052,6 +2130,7 @@ export function applyFighterPose(
     lHipX = -0.96 * ext;
     lHipZ = -0.64 * ext;
     lKneeX = 0.12;
+    lAnkleX = 0.42 * ext;
     rHipX = 0.24;
     rKneeX = 1.24 * ext;
     lFootIntensity = ext * 0.9;
@@ -2065,6 +2144,7 @@ export function applyFighterPose(
     rHipX = -1.38 * ext;
     rHipZ = 0.54 * ext;
     rKneeX = 0.08;
+    rAnkleX = 0.64 * ext;
     lHipX = 0.24 * ext;
     lKneeX = 0.54 * ext;
     rFootIntensity = Math.min(1, ext * 1.1);
@@ -2098,6 +2178,7 @@ export function applyFighterPose(
     rShX = -1.12 - k * 0.9;
     rShZ = -0.15;
     rElX = -1.38 + k * 1.28;
+    rWristX = -0.38 * k;
     rHandIntensity = k * 0.98;
     lHandIntensity = 0.38;
     trailColor = 0x38bdf8;
@@ -2113,6 +2194,7 @@ export function applyFighterPose(
     rElX = -1.1 + wind * 1.0;
     lShX = -1.24;
     rHipX = -1.2 * wind;
+    rAnkleX = 0.56 * wind;
     rHandIntensity = Math.max(0.55, wind);
     rFootIntensity = Math.max(0.55, wind);
     trailColor = 0xfacc15;
@@ -2123,8 +2205,10 @@ export function applyFighterPose(
     torsoRx = -0.34;
     rHipX = -1.46;
     rKneeX = 0.1;
+    rAnkleX = 0.62;
     lHipX = -0.48;
     lKneeX = 1.34;
+    lAnkleX = 0.32;
     rFootIntensity = 0.86;
     snapSpeed = 32;
   } else if (state === 'throwStart') {
@@ -2154,6 +2238,8 @@ export function applyFighterPose(
     rShZ = -0.95;
     lHipX = -0.62;
     rHipX = -0.42;
+    lAnkleX = 0.45;
+    rAnkleX = 0.45;
     snapSpeed = 26;
   } else if (state === 'hitstun') {
     const recoil = Math.sin(Math.min(1, progress * 1.45) * Math.PI);
@@ -2181,6 +2267,8 @@ export function applyFighterPose(
     rHipX = -0.3;
     lKneeX = 0.82;
     rKneeX = 0.5;
+    lAnkleX = 0.48;
+    rAnkleX = 0.42;
     snapSpeed = 20;
   } else if (state === 'knockdown') {
     const p = THREE.MathUtils.clamp(progress, 0, 1);
@@ -2199,6 +2287,8 @@ export function applyFighterPose(
     rHipX = -0.1;
     lKneeX = 0.18;
     rKneeX = 0.12;
+    lAnkleX = 0.45;
+    rAnkleX = 0.38;
     snapSpeed = 16;
   } else if (state === 'victory') {
     const pulse = Math.sin(t * 2.8);
@@ -2251,6 +2341,8 @@ export function applyFighterPose(
       lHipX = -0.14;
       rHipX = 0.14;
     }
+    lAnkleX = -0.08;
+    rAnkleX = -0.08;
     snapSpeed = 12;
   }
 
@@ -2271,19 +2363,46 @@ export function applyFighterPose(
   rig.leftShoulder.rotation.y = damp(rig.leftShoulder.rotation.y, lShY, snapSpeed);
   rig.leftShoulder.rotation.z = damp(rig.leftShoulder.rotation.z, lShZ, snapSpeed);
   rig.leftElbow.rotation.x = damp(rig.leftElbow.rotation.x, lElX, snapSpeed);
+  rig.leftWrist.rotation.x = damp(rig.leftWrist.rotation.x, lWristX, snapSpeed);
+  rig.leftWrist.rotation.z = damp(rig.leftWrist.rotation.z, lWristZ, snapSpeed);
 
   rig.rightShoulder.rotation.x = damp(rig.rightShoulder.rotation.x, rShX, snapSpeed);
   rig.rightShoulder.rotation.y = damp(rig.rightShoulder.rotation.y, rShY, snapSpeed);
   rig.rightShoulder.rotation.z = damp(rig.rightShoulder.rotation.z, rShZ, snapSpeed);
   rig.rightElbow.rotation.x = damp(rig.rightElbow.rotation.x, rElX, snapSpeed);
+  rig.rightWrist.rotation.x = damp(rig.rightWrist.rotation.x, rWristX, snapSpeed);
+  rig.rightWrist.rotation.z = damp(rig.rightWrist.rotation.z, rWristZ, snapSpeed);
 
   rig.leftHip.rotation.x = damp(rig.leftHip.rotation.x, lHipX, snapSpeed);
   rig.leftHip.rotation.z = damp(rig.leftHip.rotation.z, lHipZ, snapSpeed);
   rig.leftKnee.rotation.x = damp(rig.leftKnee.rotation.x, lKneeX, snapSpeed);
+  rig.leftAnkle.rotation.x = damp(rig.leftAnkle.rotation.x, lAnkleX, snapSpeed);
 
   rig.rightHip.rotation.x = damp(rig.rightHip.rotation.x, rHipX, snapSpeed);
   rig.rightHip.rotation.z = damp(rig.rightHip.rotation.z, rHipZ, snapSpeed);
   rig.rightKnee.rotation.x = damp(rig.rightKnee.rotation.x, rKneeX, snapSpeed);
+  rig.rightAnkle.rotation.x = damp(rig.rightAnkle.rotation.x, rAnkleX, snapSpeed);
+
+  // Secondary spring motion for ponytail & martial-arts belt tails
+  const isMovingFast =
+    state === 'runFwd' ||
+    state === 'walkFwd' ||
+    state === 'spinningKick' ||
+    state === 'lariat' ||
+    state === 'finisherBurst';
+  const clothWave = Math.sin(t * (isMovingFast ? 12 : 3.2));
+  if (rig.hairTailPivot) {
+    const tailLift = isMovingFast ? -0.42 : state === 'jump' || state === 'juggled' ? -0.55 : 0;
+    rig.hairTailPivot.rotation.x = damp(rig.hairTailPivot.rotation.x, -0.34 + tailLift + clothWave * 0.08, 12);
+    rig.hairTailPivot.rotation.z = damp(rig.hairTailPivot.rotation.z, -torsoRy * 0.35 + clothWave * 0.09, 12);
+  }
+  if (rig.beltTailLeft && rig.beltTailRight) {
+    const beltSway = isMovingFast ? -0.24 : 0;
+    rig.beltTailLeft.rotation.x = damp(rig.beltTailLeft.rotation.x, beltSway + clothWave * 0.08, 14);
+    rig.beltTailRight.rotation.x = damp(rig.beltTailRight.rotation.x, beltSway - clothWave * 0.08, 14);
+    rig.beltTailLeft.rotation.z = damp(rig.beltTailLeft.rotation.z, -hipsRy * 0.25 + clothWave * 0.07, 14);
+    rig.beltTailRight.rotation.z = damp(rig.beltTailRight.rotation.z, -hipsRy * 0.25 - clothWave * 0.07, 14);
+  }
 
   // Natural chest breathing micro-expansion
   const breathCycle = Math.sin(t * 2.8);

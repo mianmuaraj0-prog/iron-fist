@@ -1341,8 +1341,10 @@ export class FightingGameEngine {
     }
 
     if (this.onlineRole === 'guest') {
-      applyFighterPose(this.p1.rig, this.p1.activeMove ? this.p1.activeMove.animType : 'idle', this.elapsed, this.p1.moveTimer, dt, this.p1.profile.style, this.p1.guarding);
-      applyFighterPose(this.p2.rig, this.p2.activeMove ? this.p2.activeMove.animType : 'idle', this.elapsed, this.p2.moveTimer, dt, this.p2.profile.style, this.p2.guarding);
+      const p1Pose = this.resolveFighterPoseState(this.p1);
+      const p2Pose = this.resolveFighterPoseState(this.p2);
+      applyFighterPose(this.p1.rig, p1Pose.pose, this.elapsed, p1Pose.progress, dt, this.p1.profile.style, this.p1.rageMeter >= 100 && this.p1.hp > 0);
+      applyFighterPose(this.p2.rig, p2Pose.pose, this.elapsed, p2Pose.progress, dt, this.p2.profile.style, this.p2.rageMeter >= 100 && this.p2.hp > 0);
       this.updateCamera(dt);
       this.justPressedQueue.length = 0;
       return;
@@ -2144,6 +2146,20 @@ export class FightingGameEngine {
     f.rig.contactShadow.scale.setScalar(shadowScale);
     f.rig.rageGlowRing.position.y = -f.y + 0.025;
 
+    const { pose, progress } = this.resolveFighterPoseState(f);
+
+    applyFighterPose(
+      f.rig,
+      pose,
+      this.elapsed,
+      progress,
+      dt,
+      f.profile.style,
+      f.rageMeter >= 100 && f.hp > 0,
+    );
+  }
+
+  private resolveFighterPoseState(f: FighterRuntime): { pose: RigPoseState; progress: number } {
     let pose: RigPoseState = 'idle';
     let progress = 0;
 
@@ -2166,7 +2182,7 @@ export class FightingGameEngine {
       progress = 1 - Math.min(1, f.hitstunTimer / 0.4);
     } else if (f.activeMove) {
       pose = f.activeMove.animType;
-      const total = f.activeMove.startup + f.activeMove.active + f.activeMove.recovery;
+      const total = Math.max(0.08, f.activeMove.startup + f.activeMove.active + f.activeMove.recovery);
       progress = Math.min(1, f.moveTimer / total);
     } else if (this.phase === 'intro') {
       pose = 'intro';
@@ -2186,15 +2202,7 @@ export class FightingGameEngine {
       pose = movingFwd ? (f.sprinting ? 'runFwd' : 'walkFwd') : 'walkBack';
     }
 
-    applyFighterPose(
-      f.rig,
-      pose,
-      this.elapsed,
-      progress,
-      dt,
-      f.profile.style,
-      f.rageMeter >= 100 && f.hp > 0,
-    );
+    return { pose, progress };
   }
 
   private resolveFighterSeparation() {
@@ -2360,8 +2368,10 @@ export class FightingGameEngine {
 
     if (isFinisher) {
       att.hitCallout = 'FINISHER ART!';
-      this.slowMoTimer = Math.max(this.slowMoTimer, 0.45);
-      this.slowMoScale = 0.25;
+      this.slowMoTimer = Math.max(this.slowMoTimer, 0.58);
+      this.slowMoScale = 0.16;
+      this.camZoomBoost = Math.max(this.camZoomBoost, 1.05);
+      this.cinematicSweep = Math.max(this.cinematicSweep, 0.88);
       soundEngine.playFinisherHit();
     } else if (move.isCounter) {
       att.hitCallout = def.activeMove !== null ? 'PARRY COUNTER!' : 'COUNTER STRIKE!';
@@ -2453,16 +2463,20 @@ export class FightingGameEngine {
       sparkX,
       sparkY,
       sparkZ,
-      sparkColor,
-      move.soundWeight === 'light' ? 10 : 20,
+      isFinisher ? 0xf59e0b : sparkColor,
+      isFinisher ? 26 : move.soundWeight === 'light' ? 10 : 20,
     );
+    if (isFinisher) {
+      this.spawnSparks(sparkX, sparkY, sparkZ, 0xf43f5e, 14);
+      this.spawnShockwave(def.x, 0.18, def.z, 0xfbbf24, 4.8, true);
+    }
     if (move.soundWeight !== 'light' || isCounter || isFinisher) {
       this.spawnShockwave(
         sparkX,
         sparkY,
         sparkZ,
         sparkColor,
-        isFinisher ? 4.2 : move.soundWeight === 'electric' ? 3.4 : 2.5,
+        isFinisher ? 4.4 : move.soundWeight === 'electric' ? 3.4 : 2.5,
         false,
       );
       this.spawnSlashArc(
@@ -2472,7 +2486,7 @@ export class FightingGameEngine {
         sparkColor,
         att.facing,
       );
-      this.triggerImpactLight(sparkX, sparkY, sparkZ, sparkColor, isFinisher ? 9.0 : 6.5);
+      this.triggerImpactLight(sparkX, sparkY, sparkZ, sparkColor, isFinisher ? 10.0 : 6.5);
     }
 
     this.emitHud();
