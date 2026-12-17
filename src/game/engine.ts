@@ -18,6 +18,7 @@ import {
   StageId,
   StageVisualOverride,
 } from './fighters';
+import { preloadCommonHumanAssets } from './humanAssets';
 import { applyFighterPose, buildFighterRig, FighterRig, RigPoseState } from './models';
 import { soundEngine } from './sound';
 import type { FighterCombatModifiers, GraphicsQuality } from './storage';
@@ -532,6 +533,7 @@ export class FightingGameEngine {
 
     this.collectibles = new StageCollectiblePool(this.scene);
 
+    preloadCommonHumanAssets();
     this.p1 = this.createFighterRuntime(1, FIGHTERS[0], -2.1, {});
     this.p2 = this.createFighterRuntime(2, FIGHTERS[1], 2.1, {});
     this.scene.add(this.p1.rig.root);
